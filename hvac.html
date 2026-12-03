@@ -1848,6 +1848,7 @@ async function _saveData(data){
     const sysNo=data.system_no?'_'+data.system_no.replace(/[\s\/\\:*?"<>|]/g,''):''; // "N/A" -> "NA" (a "/" would create a sub-folder)
     const fname=`${mod}_${fileTk(currentTestCtx.testType)}${sysNo}_${dateStr}.json`;
     const body=JSON.stringify(data,null,2);
+    const wasNew=!currentTestCtx.fileId;
     let fileId=currentTestCtx.fileId;
     if(fileId){
       await graphRequest(`/me/drive/items/${fileId}/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body});
@@ -1872,6 +1873,7 @@ async function _saveData(data){
     notePending(currentTestCtx.module,sKey,'set',savedEntry);
     saveToCache();
     setStatus('Saved ✓ '+new Date().toLocaleTimeString());
+    notifySave(data,wasNew);   // Teams notification via Power Automate (does not block)
     renderMatrix();
     // Auto-generate PDF when test is Passed
     if(data.result==='Passed'){
@@ -1886,6 +1888,28 @@ async function _saveData(data){
   }
 }
 
+// ========== PAZIŅOJUMI → Teams (Power Automate) ==========
+// After every save a small file is written to Nordic_QC3/_Pazinojumi. A Power Automate flow watches that folder
+// and posts a Teams message. The file name itself is the message, e.g.
+// "HVAC · ISL Holaborg · HLB 3-2 · QC-5.0 SYS 1 · Pending · J. Bērziņš · 2026-12-03 14-20-05.json"
+async function notifySave(data,wasNew){
+  try{
+    if(!rootFolderId)return;
+    const f=await ensureFolder(rootFolderId,'_Pazinojumi');
+    const now=new Date(),p=n=>String(n).padStart(2,'0');
+    const stamp=`${now.getFullYear()}-${p(now.getMonth()+1)}-${p(now.getDate())} ${p(now.getHours())}-${p(now.getMinutes())}-${p(now.getSeconds())}`;
+    const tk=currentTestCtx.testType,mod=currentTestCtx.module;
+    const tkName=fileTk(tk)+(String(tk).includes('*')?' Closed Wall':'');
+    const res=data.result||'Pending';
+    const parts=['HVAC',proj().label,mod,tkName+(data.system_no?' SYS '+data.system_no:''),res+(wasNew?' (new)':''),data.performed_by||'',stamp]
+      .filter(Boolean).map(x=>String(x).replace(/[\\/:*?"<>|]/g,'-').trim());
+    const name=parts.join(' · ')+'.json';
+    const msg={app:'HVAC',project:proj().label,module:mod,test:tk,system:data.system_no||'',result:res,new_test:!!wasNew,
+      performed_by:data.performed_by||'',test_date:data.date||'',saved_at:now.toISOString()};
+    await graphRequest(`/me/drive/items/${f.id}:/${encodeURIComponent(name)}:/content?@microsoft.graph.conflictBehavior=rename`,
+      {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(msg,null,2)});
+  }catch(e){console.warn('Teams notification file',e);}
+}
 // ========== MODULE BLOCKS + SEARCH (large projects, e.g. GER Oldenburg) ==========
 // A project with `groups` is shown block by block; a search box and block buttons filter the list.
 var modFilter=modFilter||{q:'',blk:'',proj:''};   // var: the overview can be drawn before this line runs
