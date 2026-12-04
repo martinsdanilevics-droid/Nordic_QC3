@@ -902,7 +902,7 @@ function renderMatrix(){
   const offline=!msConnected;
   const admin=isAdmin();
   const shortNames={'QC-4.0':'Underfloor Heating','QC-4.1':'Radiator Heating','QC-4.2':'Sewer Hydraulic',
-    'QC-5.0':'Water Concealed Wall','QC-5.0*':'Water Closed Wall','QC-5.1':'Water Collector','QC-5.2':'Water Full System'};
+    'QC-5.0':'Water Concealed Wall / Floor','QC-5.0*':'Water Closed Wall','QC-5.1':'Water Collector','QC-5.2':'Water Full System'};
   const fmtDate=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?`${m[3]}.${m[2]}.${m[1].slice(2)}`:(s||'');};
 
   // Status of one cell: 'na' | 'done' (all systems passed) | 'open' | 'empty'
