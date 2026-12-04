@@ -823,6 +823,31 @@ function isNewer(a,b){
 
 // ── LOAD: one search for all JSON, download only files that changed ─────────
 let reloadQueued=false;
+// all children of a folder (paged)
+async function graphListChildren(path){
+  const out=[];let next=`${path}?$select=id,name,eTag,folder,parentReference&$top=999`;
+  while(next){const r=await graphRequest(next.replace('https://graph.microsoft.com/v1.0',''));out.push(...(r.value||[]));next=r['@odata.nextLink']||null;}
+  return out;
+}
+// Test JSON files without OneDrive search: {module folder}/{module} HVAC Tests/QC-…/*.json (not _Deleted / VECS sub-folders).
+// A folder that cannot be read makes the whole load fail, so the cached data stays on screen instead of tests vanishing.
+async function listTestFilesByFolders(projFolderId,cfg){
+  const mods=cfg.modules.slice(),files=[];let done=0;
+  const worker=async()=>{while(mods.length){const m=mods.shift();
+    let tests=[];
+    const p=(modFolderPath(cfg,m)+'/'+m+' HVAC Tests').split('/').map(encodeURIComponent).join('/');
+    try{tests=await graphListChildren(`/me/drive/items/${projFolderId}:/${p}:/children`);}
+    catch(e){if(!/Graph 404/.test(e.message))throw e;}   // 404 = module has no HVAC tests yet
+    for(const t of tests){
+      if(!t.folder||!/^QC-/.test(t.name||''))continue;
+      for(const k of await graphListChildren(`/me/drive/items/${t.id}/children`))
+        if(!k.folder&&k.name&&k.name.endsWith('.json'))files.push(k);
+    }
+    done++;setStatus(`Reading test folders… ${done}/${cfg.modules.length}`);
+  }};
+  await Promise.all(Array.from({length:3},worker));
+  return files;
+}
 async function loadProjectTests(){
   if(!rootFolderId)return;
   if(loadingTests){reloadQueued=true;return;} // run again when the current load ends
@@ -865,6 +890,13 @@ async function loadProjectTests(){
       !(f.parentReference?.path||'').includes('_Deleted')&&
       !(f.parentReference?.name||'').includes('_Deleted')
     );
+    // The search index can lag behind OneDrive: after the project folders were renamed (04.12.2026) it found 0 files.
+    // Then read the test folders one by one instead ({module}/{module} HVAC Tests/{test folder}/*.json) — slower, but exact.
+    const cachedN=Object.keys(fileCache[projKey]||{}).length;
+    if(!files.length||files.length<cachedN*0.5){
+      console.warn(`OneDrive search found ${files.length} file(s) (cache had ${cachedN}) — reading the test folders instead`);
+      files=await listTestFilesByFolders(projFolder.id,proj());
+    }
 
     // Download changed files only, 3 at a time (more only gets throttled by Microsoft)
     const oldFiles=fileCache[projKey]||{};
