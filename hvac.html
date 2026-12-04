@@ -585,19 +585,32 @@ async function ensureToken(){
   return tokenRefreshPromise;
 }
 
-// 429 (throttled) / 503: wait as long as Microsoft asks (Retry-After) and try again, up to GRAPH_RETRIES times
+// 429 (throttled) / 503: wait as long as Microsoft asks (Retry-After) and try again, up to GRAPH_RETRIES times.
+// A file download (…/content) is redirected to SharePoint; when SharePoint is throttling, the browser only sees
+// "Failed to fetch" (CORS error) — for reads (GET) that is retried the same way.
 const GRAPH_RETRIES=5;
 async function graphRequest(path,options={}){
   let res;
+  const isGet=!options.method||options.method==='GET';
   for(let attempt=0;;attempt++){
     const token=await ensureToken();
-    res=await fetch(GRAPH_BASE+path,{
-      ...options,
-      headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json',...(options.headers||{})}
-    });
+    let wait;
+    try{
+      res=await fetch(GRAPH_BASE+path,{
+        ...options,
+        // Content-Type only when something is sent (a GET with it needs an extra CORS check at SharePoint)
+        headers:{Authorization:`Bearer ${token}`,...(options.body!==undefined?{'Content-Type':'application/json'}:{}),...(options.headers||{})}
+      });
+    }catch(e){
+      if(!isGet||attempt>=GRAPH_RETRIES)throw e;   // a write is not repeated blindly
+      wait=5*2**attempt;
+      setStatus(`OneDrive is busy (network error) — retrying in ${wait} s…`);
+      await new Promise(r=>setTimeout(r,wait*1000));
+      continue;
+    }
     if((res.status!==429&&res.status!==503)||attempt>=GRAPH_RETRIES)break;
     const ra=parseInt(res.headers.get('Retry-After')||'',10);
-    const wait=Math.min(120,ra>0?ra:5*2**attempt);
+    wait=Math.min(120,ra>0?ra:5*2**attempt);
     setStatus(`OneDrive is busy (${res.status}) — retrying in ${wait} s…`);
     await new Promise(r=>setTimeout(r,wait*1000));
   }
