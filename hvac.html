@@ -314,10 +314,13 @@ function todayISO(){return new Date().toISOString().slice(0,10);}
 
 // ── Same system already tested? ──────────────────────────────────────────
 function sysLabel(s){return !s?'(no system selected)':s==='N/A'?'single system (N/A)':s;}
-function findExistingTest(mod,tk,sysNo,exceptFileId){
+// QC-5.0 in the floor panel (WC modules): the same test as Concealed Wall, but its own entry next to the wall test
+const FLOOR_SCOPE='Concealed Floor Panel Piping';
+function isFloorScope(d){return !!d&&/floor/i.test(d.system_scope||'');}
+function findExistingTest(mod,tk,sysNo,exceptFileId,floor=false){
   const modState=(testsData[currentProject]||{})[mod]||{};
   const hit=Object.entries(modState).find(([k,v])=>v&&v.data&&v.fileId&&v.fileId!==exceptFileId&&
-    v.data.test_type===tk&&v.data.result!=='N/A'&&(v.data.system_no||'')===(sysNo||''));
+    v.data.test_type===tk&&v.data.result!=='N/A'&&(v.data.system_no||'')===(sysNo||'')&&isFloorScope(v.data)===floor);
   return hit?{key:hit[0],entry:hit[1]}:null;
 }
 function fmtD(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?`${m[3]}.${m[2]}.${m[1]}`:(s||'');}
@@ -327,15 +330,17 @@ function initSysnoWarning(){
   if(!sel)return;
   if(!document.getElementById('sysno-warn'))sel.insertAdjacentHTML('afterend','<div id="sysno-warn" style="display:none;margin-top:6px;padding:8px 10px;border-radius:8px;background:#fff3e0;border:1px solid #f0b56b;color:#8a4b00;font-size:12px;line-height:1.4"></div>');
   sel.addEventListener('change',updateSysnoWarning);
+  document.getElementById('f-scope')?.addEventListener('input',updateSysnoWarning);
   updateSysnoWarning();
 }
 function updateSysnoWarning(){
   const el=document.getElementById('sysno-warn'),sel=document.getElementById('f-sysno');
   if(!el||!sel)return;
-  const ex=currentTestCtx.fileId?null:findExistingTest(currentTestCtx.module,currentTestCtx.testType,sel.value,null);
+  const floor=isFloorScope({system_scope:document.getElementById('f-scope')?.value});
+  const ex=currentTestCtx.fileId?null:findExistingTest(currentTestCtx.module,currentTestCtx.testType,sel.value,null,floor);
   if(!ex){el.style.display='none';return;}
   const d=ex.entry.data;
-  el.innerHTML=`⚠ <b>${sysLabel(sel.value)}</b> already has a test (${fmtD(d.date)}, ${d.result||'incomplete'}).
+  el.innerHTML=`⚠ <b>${sysLabel(sel.value)}${floor?' · floor panel':''}</b> already has a test (${fmtD(d.date)}, ${d.result||'incomplete'}).
     Saving will create a <b>second</b> test. If you want to continue that test, <a href="#" onclick="event.preventDefault();openExistingFromWarning('${ex.key}')" style="color:#8a4b00;font-weight:700">open the existing test</a>.
     If this is System No.2, change the System No. above.`;
   el.style.display='block';
@@ -350,7 +355,7 @@ function openExistingFromWarning(key){
 // Asked once when a NEW test is saved for a system that already has one. Resolves true to save.
 function confirmDuplicateSave(data){
   if(currentTestCtx.fileId||currentTestCtx.allowDuplicate)return Promise.resolve(true);
-  const ex=findExistingTest(currentTestCtx.module,currentTestCtx.testType,data.system_no||'',null);
+  const ex=findExistingTest(currentTestCtx.module,currentTestCtx.testType,data.system_no||'',null,isFloorScope(data));
   if(!ex)return Promise.resolve(true);
   const d=ex.entry.data;
   return new Promise(resolve=>{
@@ -759,7 +764,7 @@ function clearCache(proj){
 // One key per module+test type+system; N/A has its own key
 function entryKey(data){
   if(data&&data.result==='N/A')return data.test_type+'|#NA';
-  return (data&&data.test_type)+'|'+((data&&data.system_no)||'');
+  return (data&&data.test_type)+'|'+((data&&data.system_no)||'')+(isFloorScope(data)?'|Floor':'');
 }
 
 // Remember a local change so a background refresh can't undo it
@@ -939,12 +944,14 @@ function renderMatrix(){
           <span class="t-res">N/A</span>${can?'<span class="t-x">✕</span>':''}</div></td>`;
       }else if(real.length){
         let inner='';
+        const hasFloor=real.some(([k,e])=>isFloorScope(e.data));   // then mark the others "Wall"
         real.forEach(([key,entry],i)=>{
           const d=entry.data;
           const res=d.result||'';
           const cls=res==='Passed'?'passed':res==='Failed'?'failed':res==='Pending'?'pending':'incomplete';
           const label=res||'Incomplete';
-          const sys=d.system_no&&d.system_no!=='N/A'?`<span class="t-sys">${d.system_no.replace('System No.','Sys ')}</span>`:'';
+          const sysTxt=[hasFloor?(isFloorScope(d)?'Floor':'Wall'):'',d.system_no&&d.system_no!=='N/A'?d.system_no.replace('System No.','Sys '):''].filter(Boolean).join(' · ');
+          const sys=sysTxt?`<span class="t-sys">${sysTxt}</span>`:'';
           const addBtn=(!offline&&i===real.length-1)?`<button class="t-add" title="Add another test (e.g. System No.2)" onclick="event.stopPropagation();startTest('${mod}','${tk}')">+</button>`:'';
           inner+=`<div class="tile ${cls}" onclick="openTestByKey('${mod}','${key}')" title="Tap to view / edit">${addBtn}${sys}<span class="t-res">${label}</span><span class="t-date">${fmtDate(d.date)}</span></div>`;
         });
@@ -1245,6 +1252,7 @@ function renderHeatingForm(d,testType){
       ${renderPhotoSlot('ph-p1-end','Part I — End',d.part_i?.end_photo_id)}
       ${renderPhotoSlot('ph-p2-start','Part II — Start',d.part_ii?.start_photo_id)}
       ${renderPhotoSlot('ph-p2-end','Part II — End',d.part_ii?.end_photo_id)}
+      ${commonPhotoSlots(d)}
     </div>
   </div>
   ${renderPersonnelAndResult(d)}`;
@@ -1288,7 +1296,7 @@ function renderSewerForm(d){
     <div class="photo-grid">
       ${renderPhotoSlot('ph-sewer-start','Start',d.start_photo_id)}
       ${renderPhotoSlot('ph-sewer-end','End',d.end_photo_id)}
-      ${renderPhotoSlot('ph-sewer-overview','Overview',d.overview_photo_id)}
+      ${commonPhotoSlots(d)}
     </div>
   </div>
   ${renderPersonnelAndResult(d)}`;
@@ -1306,6 +1314,7 @@ function renderWaterForm(d,testType){
         <input list="scope-list" id="f-scope" value="${d.system_scope||currentScopeDefault()}" placeholder="Select or type..."/>
         <datalist id="scope-list">
           <option value="Concealed Wall Piping"/>
+          <option value="${FLOOR_SCOPE}"/>
           <option value="Closed Wall Piping"/>
           <option value="Collector Piping"/>
           <option value="Full System with Water Mixers"/>
@@ -1351,6 +1360,7 @@ function renderWaterForm(d,testType){
       ${renderPhotoSlot('ph-hot-end','HOT — End',d.hot?.end_photo_id)}
       ${renderPhotoSlot('ph-cold-start','COLD — Start',d.cold?.start_photo_id)}
       ${renderPhotoSlot('ph-cold-end','COLD — End',d.cold?.end_photo_id)}
+      ${commonPhotoSlots(d)}
     </div>
   </div>
   ${renderPersonnelAndResult(d)}`;
@@ -1403,6 +1413,25 @@ function renderPhotoSlot(slotId,label,driveId){
   </div>`;
 }
 
+// Overview + additional photos — the same in every test type.
+// Data: overview_photo_id (one photo), extra_photo_ids (any number, in the order they were added)
+function commonPhotoSlots(d){
+  return `${renderPhotoSlot('ph-overview','Overview',d.overview_photo_id)}
+      <div id="extra-photo-slots" style="display:contents">${extraSlotsHtml(d)}</div>`;
+}
+function extraSlotsHtml(d){
+  const ids=(d.extra_photo_ids||[]).filter(Boolean);
+  return ids.map((id,i)=>renderPhotoSlot('ph-extra-'+i,'Additional '+(i+1),id)).join('')+
+    renderPhotoSlot('ph-extra-new','+ Add photo',null);
+}
+// Re-draw only the additional photo slots (after one was added or removed)
+function refreshExtraSlots(){
+  const box=document.getElementById('extra-photo-slots');
+  if(!box)return;
+  box.innerHTML=extraSlotsHtml(currentTestCtx.data||{});
+  setupPhotoSlots(box);
+}
+
 function handleSlotClick(slotId){
   const slot=document.getElementById('slot-'+slotId);
   if(!slot)return;
@@ -1415,9 +1444,9 @@ function handleSlotClick(slotId){
   }
 }
 
-function setupPhotoSlots(){
+function setupPhotoSlots(root=document){
   // Add click listeners and load thumbnails for existing photos
-  const slots=document.querySelectorAll('.photo-slot[id^="slot-"]');
+  const slots=root.querySelectorAll('.photo-slot[id^="slot-"]');
   slots.forEach(slot=>{
     const slotId=slot.id.replace('slot-','');
     // Add click listener directly on DOM element (no inline onclick needed)
@@ -1434,25 +1463,32 @@ function setupPhotoSlots(){
 
 function getPhotoMap(d){
   const t=currentTestCtx.testType;
+  const m={'ph-overview':d.overview_photo_id};
+  (d.extra_photo_ids||[]).filter(Boolean).forEach((id,i)=>{m['ph-extra-'+i]=id;});
   if(t==='QC-4.0'||t==='QC-4.1'){
-    return{'ph-p1-start':d.part_i?.start_photo_id,'ph-p1-end':d.part_i?.end_photo_id,'ph-p2-start':d.part_ii?.start_photo_id,'ph-p2-end':d.part_ii?.end_photo_id};
+    return{...m,'ph-p1-start':d.part_i?.start_photo_id,'ph-p1-end':d.part_i?.end_photo_id,'ph-p2-start':d.part_ii?.start_photo_id,'ph-p2-end':d.part_ii?.end_photo_id};
   }
   if(t==='QC-4.2'){
-    return{'ph-sewer-start':d.start_photo_id,'ph-sewer-end':d.end_photo_id,'ph-sewer-overview':d.overview_photo_id};
+    return{...m,'ph-sewer-start':d.start_photo_id,'ph-sewer-end':d.end_photo_id};
   }
   if((TEST_TYPES[t]&&TEST_TYPES[t].type==='water')){
-    return{'ph-hot-start':d.hot?.start_photo_id,'ph-hot-end':d.hot?.end_photo_id,'ph-cold-start':d.cold?.start_photo_id,'ph-cold-end':d.cold?.end_photo_id};
+    return{...m,'ph-hot-start':d.hot?.start_photo_id,'ph-hot-end':d.hot?.end_photo_id,'ph-cold-start':d.cold?.start_photo_id,'ph-cold-end':d.cold?.end_photo_id};
   }
-  return{};
+  return m;
 }
 
-async function loadThumbnail(slotId,driveId){
+// A just-uploaded photo may have no thumbnail yet — try again a few times
+async function loadThumbnail(slotId,driveId,retries=3){
   try{
     const token=await ensureToken();
     const res=await fetch(`${GRAPH_BASE}/me/drive/items/${driveId}/thumbnails/0/medium`,{headers:{Authorization:`Bearer ${token}`}});
     const data=await res.json();
-    if(data.url)setSlotImage(slotId,data.url,driveId);
+    if(data.url){setSlotImage(slotId,data.url,driveId);return;}
   }catch(e){console.warn('Thumb error',slotId,e);}
+  if(retries>0)setTimeout(()=>{
+    const slot=document.getElementById('slot-'+slotId);
+    if(slot&&!slot.querySelector('img'))loadThumbnail(slotId,driveId,retries-1);
+  },3000);
 }
 
 function setSlotImage(slotId,url,driveId){
@@ -1556,6 +1592,7 @@ async function handlePhotoInput(e){
     const driveId=data.id;
     // Store in context
     storePhotoId(slotId,driveId);
+    if(slotId.startsWith('ph-extra-'))refreshExtraSlots(); // new photo gets its own slot + a fresh "+ Add photo"
     // Remove uploading overlay
     const slot=document.getElementById('slot-'+slotId);
     const upl=document.getElementById('upl-'+slotId);
@@ -1581,6 +1618,13 @@ function storePhotoId(slotId,driveId){
   if(!currentTestCtx.data)currentTestCtx.data={};
   const d=currentTestCtx.data;
   const t=currentTestCtx.testType;
+  if(slotId==='ph-overview')d.overview_photo_id=driveId;
+  if(slotId.startsWith('ph-extra-')){
+    const ids=(d.extra_photo_ids||[]).filter(Boolean);
+    const i=slotId==='ph-extra-new'?ids.length:parseInt(slotId.slice(9),10);
+    if(driveId)ids[i]=driveId;else ids.splice(i,1);
+    d.extra_photo_ids=ids.filter(Boolean);
+  }
   if(t==='QC-4.0'||t==='QC-4.1'){
     if(slotId==='ph-p1-start'){if(!d.part_i)d.part_i={};d.part_i.start_photo_id=driveId;}
     if(slotId==='ph-p1-end'){if(!d.part_i)d.part_i={};d.part_i.end_photo_id=driveId;}
@@ -1590,7 +1634,6 @@ function storePhotoId(slotId,driveId){
   if(t==='QC-4.2'){
     if(slotId==='ph-sewer-start')d.start_photo_id=driveId;
     if(slotId==='ph-sewer-end')d.end_photo_id=driveId;
-    if(slotId==='ph-sewer-overview')d.overview_photo_id=driveId;
   }
   if((TEST_TYPES[t]&&TEST_TYPES[t].type==='water')){
     if(slotId==='ph-hot-start'){if(!d.hot)d.hot={};d.hot.start_photo_id=driveId;}
@@ -1605,12 +1648,18 @@ async function removePhoto(e,slotId,driveId){
   if(!confirm('Remove this photo?'))return;
   // Restore empty slot
   const slot=document.getElementById('slot-'+slotId);
-  const labelMap={'ph-p1-start':'Part I — Start','ph-p1-end':'Part I — End','ph-p2-start':'Part II — Start','ph-p2-end':'Part II — End','ph-sewer-start':'Start','ph-sewer-end':'End','ph-sewer-overview':'Overview','ph-hot-start':'HOT — Start','ph-hot-end':'HOT — End','ph-cold-start':'COLD — Start','ph-cold-end':'COLD — End'};
-  if(slot){
-    slot.innerHTML=`<div class="photo-label">${labelMap[slotId]||slotId}</div>`;
-    slot.onclick=()=>clickPhotoSlot(slotId);
+  const labelMap={'ph-p1-start':'Part I — Start','ph-p1-end':'Part I — End','ph-p2-start':'Part II — Start','ph-p2-end':'Part II — End','ph-sewer-start':'Start','ph-sewer-end':'End','ph-overview':'Overview','ph-hot-start':'HOT — Start','ph-hot-end':'HOT — End','ph-cold-start':'COLD — Start','ph-cold-end':'COLD — End'};
+  if(slotId.startsWith('ph-extra-')){
+    storePhotoId(slotId,null);   // drop it from the list; the following photos move up
+    refreshExtraSlots();
+  }else{
+    if(slot){
+      slot.removeAttribute('data-drive-id');
+      slot.innerHTML=`<div class="photo-label">${labelMap[slotId]||slotId}</div>`;
+      slot.onclick=()=>clickPhotoSlot(slotId);
+    }
+    storePhotoId(slotId,null);
   }
-  storePhotoId(slotId,null);
   formDirty=true;
   // Delete from OneDrive
   try{await graphRequest(`/me/drive/items/${driveId}`,{method:'DELETE'});}catch(e){}
@@ -1736,7 +1785,6 @@ function collectFormData(){
     base.water_level_start=ws;base.water_level_end=we;base.difference=diff;
     base.start_photo_id=existing.start_photo_id||null;
     base.end_photo_id=existing.end_photo_id||null;
-    base.overview_photo_id=existing.overview_photo_id||null;
     base.result=diff!==null?(Math.abs(diff)<=1?'Passed':'Failed'):'';
   }
   if((TEST_TYPES[t]&&TEST_TYPES[t].type==='water')){
@@ -1754,6 +1802,9 @@ function collectFormData(){
     base.cold={pressure_start:cs,pressure_end:ce,difference:dc,start_photo_id:existing.cold?.start_photo_id||null,end_photo_id:existing.cold?.end_photo_id||null};
     base.result=(dh!==null&&dc!==null&&dh===0&&dc===0)?'Passed':(dh!==null&&dc!==null?'Failed':'');
   }
+  // Overview + additional photos (all test types)
+  base.overview_photo_id=existing.overview_photo_id||null;
+  base.extra_photo_ids=(existing.extra_photo_ids||[]).filter(Boolean);
   return base;
 }
 
@@ -1846,7 +1897,7 @@ function collectPhotoIds(d){
   if(d.part_ii){ids.push(d.part_ii.start_photo_id,d.part_ii.end_photo_id);}
   if(d.hot){ids.push(d.hot.start_photo_id,d.hot.end_photo_id);}
   if(d.cold){ids.push(d.cold.start_photo_id,d.cold.end_photo_id);}
-  ids.push(d.start_photo_id,d.end_photo_id,d.overview_photo_id);
+  ids.push(d.start_photo_id,d.end_photo_id,d.overview_photo_id,...(d.extra_photo_ids||[]));
   return ids.filter(Boolean);
 }
 
@@ -1859,7 +1910,7 @@ async function _saveData(data){
     const mod=currentTestCtx.module.replace(/[ -]/g,'');
     const dateStr=(data.date||todayISO()).replace(/-/g,'');
     const sysNo=data.system_no?'_'+data.system_no.replace(/[\s\/\\:*?"<>|]/g,''):''; // "N/A" -> "NA" (a "/" would create a sub-folder)
-    const fname=`${mod}_${fileTk(currentTestCtx.testType)}${sysNo}_${dateStr}.json`;
+    const fname=`${mod}_${fileTk(currentTestCtx.testType)}${sysNo}${isFloorScope(data)?'_Floor':''}_${dateStr}.json`;
     const body=JSON.stringify(data,null,2);
     const wasNew=!currentTestCtx.fileId;
     let fileId=currentTestCtx.fileId;
@@ -1912,7 +1963,7 @@ async function notifySave(data,wasNew){
     const now=new Date(),p=n=>String(n).padStart(2,'0');
     const stamp=`${now.getFullYear()}-${p(now.getMonth()+1)}-${p(now.getDate())} ${p(now.getHours())}-${p(now.getMinutes())}-${p(now.getSeconds())}`;
     const tk=currentTestCtx.testType,mod=currentTestCtx.module;
-    const tkName=fileTk(tk)+(String(tk).includes('*')?' Closed Wall':'');
+    const tkName=fileTk(tk)+(String(tk).includes('*')?' Closed Wall':'')+(isFloorScope(data)?' Floor':'');
     const res=data.result||'Pending';
     const parts=['HVAC',proj().label,mod,tkName+(data.system_no?' SYS '+data.system_no:''),res+(wasNew?' (new)':''),data.performed_by||'',stamp]
       .filter(Boolean).map(x=>String(x).replace(/[\\/:*?"<>|]/g,'-').trim());
@@ -2282,26 +2333,33 @@ async function generateAndUploadPDF(data,folder){
   }
 }
 
+// Photos for the protocol: the test's own photos first, then Overview + additional photos (extra:true)
+function pdfPhotoEntries(d,t){
+  const e=[];
+  if(t==='QC-4.0'||t==='QC-4.1'){
+    e.push({label:'Part I — Start',id:d.part_i?.start_photo_id});
+    e.push({label:'Part I — End',id:d.part_i?.end_photo_id});
+    e.push({label:'Part II — Start',id:d.part_ii?.start_photo_id});
+    e.push({label:'Part II — End',id:d.part_ii?.end_photo_id});
+  } else if(t==='QC-4.2'){
+    e.push({label:'Start',id:d.start_photo_id});
+    e.push({label:'End',id:d.end_photo_id});
+  } else {
+    // QC-5.x
+    e.push({label:'HOT — Start',id:d.hot?.start_photo_id});
+    e.push({label:'HOT — End',id:d.hot?.end_photo_id});
+    e.push({label:'COLD — Start',id:d.cold?.start_photo_id});
+    e.push({label:'COLD — End',id:d.cold?.end_photo_id});
+  }
+  e.push({label:'Overview',id:d.overview_photo_id,extra:true});
+  (d.extra_photo_ids||[]).filter(Boolean).forEach((id,i)=>e.push({label:'Additional '+(i+1),id,extra:true}));
+  return e;
+}
+
 async function buildPDFHtml(data){
   // Load photos as base64 — use data param (saved JSON) for photo IDs
   const t=data.test_type||currentTestCtx?.testType;
-  const photoEntries=[];
-  if(t==='QC-4.0'||t==='QC-4.1'){
-    photoEntries.push({label:'Part I — Start',id:data.part_i?.start_photo_id});
-    photoEntries.push({label:'Part I — End',id:data.part_i?.end_photo_id});
-    photoEntries.push({label:'Part II — Start',id:data.part_ii?.start_photo_id});
-    photoEntries.push({label:'Part II — End',id:data.part_ii?.end_photo_id});
-  } else if(t==='QC-4.2'){
-    photoEntries.push({label:'Start',id:data.start_photo_id});
-    photoEntries.push({label:'End',id:data.end_photo_id});
-    photoEntries.push({label:'Overview',id:data.overview_photo_id});
-  } else {
-    // QC-5.x
-    photoEntries.push({label:'HOT — Start',id:data.hot?.start_photo_id});
-    photoEntries.push({label:'HOT — End',id:data.hot?.end_photo_id});
-    photoEntries.push({label:'COLD — Start',id:data.cold?.start_photo_id});
-    photoEntries.push({label:'COLD — End',id:data.cold?.end_photo_id});
-  }
+  const photoEntries=pdfPhotoEntries(data,t);
   const loadedPhotos=[];
   for(const p of photoEntries){
     const result=p.id?await getImageBase64(p.id):null;
@@ -2483,15 +2541,19 @@ function _buildPDFDocument(data,loadedPhotos){
   }
 
   let annexHtml='';
-  const hasPhotos4=loadedPhotos.filter(p=>p.src).length;
+  const mainPhotos=loadedPhotos.filter(p=>!p.extra);
+  const extraPhotos=loadedPhotos.filter(p=>p.extra&&p.src);
   if(t==='QC-4.2'){
-    // Sewer: Start+End on one page, Overview separate if exists
-    annexHtml+=photoPage('ANNEX 1 — Start & End',loadedPhotos.slice(0,2));
-    if(loadedPhotos.length>2&&loadedPhotos[2].src)annexHtml+=photoPage('ANNEX 2 — Overview',loadedPhotos.slice(2));
+    // Sewer: Start+End on one page
+    annexHtml+=photoPage('ANNEX 1 — Start & End',mainPhotos.slice(0,2));
   } else {
     // QC-4.0/4.1/5.x: all 4 photos on one page
-    annexHtml+=allPhotosPage(loadedPhotos);
+    annexHtml+=allPhotosPage(mainPhotos);
   }
+  // Overview + additional photos: own page(s), 4 per page
+  const extraTitle=(t==='QC-4.2'?'ANNEX 2 — ':'')+(extraPhotos.some(p=>p.label!=='Overview')?'Overview & Additional Photos':'Overview');
+  for(let i=0;i<extraPhotos.length;i+=4)
+    annexHtml+=photoPage(extraTitle+(i?' (cont.)':''),extraPhotos.slice(i,i+4));
 
   // ── Full HTML ──────────────────────────────────────────────────────────────
   const docHtml=`<!DOCTYPE html><html><head><meta charset="UTF-8"/>
@@ -2616,22 +2678,7 @@ async function exportPDF(){
   const t=currentTestCtx.testType;
   // Build photo entries from saved data (has photo IDs)
   const saved=currentTestCtx.data||{};
-  const photoEntries=[];
-  if(t==='QC-4.0'||t==='QC-4.1'){
-    photoEntries.push({label:'Part I — Start',id:saved.part_i?.start_photo_id});
-    photoEntries.push({label:'Part I — End',id:saved.part_i?.end_photo_id});
-    photoEntries.push({label:'Part II — Start',id:saved.part_ii?.start_photo_id});
-    photoEntries.push({label:'Part II — End',id:saved.part_ii?.end_photo_id});
-  } else if(t==='QC-4.2'){
-    photoEntries.push({label:'Start',id:saved.start_photo_id});
-    photoEntries.push({label:'End',id:saved.end_photo_id});
-    photoEntries.push({label:'Overview',id:saved.overview_photo_id});
-  } else {
-    photoEntries.push({label:'HOT — Start',id:saved.hot?.start_photo_id});
-    photoEntries.push({label:'HOT — End',id:saved.hot?.end_photo_id});
-    photoEntries.push({label:'COLD — Start',id:saved.cold?.start_photo_id});
-    photoEntries.push({label:'COLD — End',id:saved.cold?.end_photo_id});
-  }
+  const photoEntries=pdfPhotoEntries(saved,t);
   setStatus('Loading photos for PDF...');
   const loadedPhotos=[];
   for(const p of photoEntries){
