@@ -472,9 +472,9 @@ function onProjectChange(){
   if(msConnected)loadProjectTests();
 }
 
-// Manual refresh button
+// Manual refresh button: lists all files again; the cache is kept, so a file whose eTag is unchanged
+// is not downloaded again and a file that fails to download keeps its last known version
 async function forceRefresh(){
-  clearCache();
   loadingTests=false;
   await loadProjectTests();
 }
@@ -571,12 +571,22 @@ async function ensureToken(){
   return tokenRefreshPromise;
 }
 
+// 429 (throttled) / 503: wait as long as Microsoft asks (Retry-After) and try again, up to GRAPH_RETRIES times
+const GRAPH_RETRIES=5;
 async function graphRequest(path,options={}){
-  const token=await ensureToken();
-  const res=await fetch(GRAPH_BASE+path,{
-    ...options,
-    headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json',...(options.headers||{})}
-  });
+  let res;
+  for(let attempt=0;;attempt++){
+    const token=await ensureToken();
+    res=await fetch(GRAPH_BASE+path,{
+      ...options,
+      headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json',...(options.headers||{})}
+    });
+    if((res.status!==429&&res.status!==503)||attempt>=GRAPH_RETRIES)break;
+    const ra=parseInt(res.headers.get('Retry-After')||'',10);
+    const wait=Math.min(120,ra>0?ra:5*2**attempt);
+    setStatus(`OneDrive is busy (${res.status}) — retrying in ${wait} s…`);
+    await new Promise(r=>setTimeout(r,wait*1000));
+  }
   if(!res.ok){
     const err=await res.text();
     throw new Error(`Graph ${res.status}: ${err}`);
@@ -820,7 +830,7 @@ async function loadProjectTests(){
     // Download changed files only, 6 at a time
     const oldFiles=fileCache[projKey]||{};
     const newFiles={};
-    let i=0;
+    let i=0,failed=0,stale=0;
     const worker=async()=>{
       while(i<files.length){
         const file=files[i++];
@@ -833,7 +843,8 @@ async function loadProjectTests(){
           newFiles[file.id]={eTag:file.eTag||'',data,name:file.name};
         }catch(e){
           console.warn('Could not load',file.name,e);
-          if(cached)newFiles[file.id]=cached; // keep last known version
+          if(cached){newFiles[file.id]=cached;stale++;} // keep last known version
+          else failed++;
         }
       }
     };
@@ -855,7 +866,9 @@ async function loadProjectTests(){
     fileCache[projKey]=newFiles;
     testsData[projKey]=fresh;
     saveToCache();
-    setStatus('Loaded ✓');
+    const nf=failed+stale;
+    setStatus(nf?`Loaded with problems: ${nf} file(s) could not be downloaded`+
+      (failed?` (${failed} not shown)`:' (older version shown)')+' — press 🔄 again in a few minutes':'Loaded ✓');
     renderMatrix();
   }catch(e){
     setStatus(hadCache?'Using cached data (offline?)':'Load error: '+e.message);
