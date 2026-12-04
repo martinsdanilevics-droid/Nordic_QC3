@@ -842,14 +842,20 @@ async function loadProjectTests(){
 
   try{
     const projFolder=await ensureFolder(rootFolderId,proj().folder);
-    // Search ALL json files under the project folder (paged)
+    // Search ALL json files under the project folder in ONE page where possible: OneDrive search pages overlap
+    // (tested 04.12.2026: 343 files in 2 pages of 200 → only 206 different files; $top=999 → 1 page, all 343).
+    // If a project ever has more than 999 files, the next pages are still read and repeats are dropped.
     let files=[];
-    let next=`/me/drive/items/${projFolder.id}/search(q='.json')?$select=id,name,eTag,parentReference&$top=200`;
-    while(next){
+    const seen=new Set();
+    let next=`/me/drive/items/${projFolder.id}/search(q='.json')?$select=id,name,eTag,parentReference&$top=999`;
+    let pages=0;
+    while(next&&pages<20){
       const res=await graphRequest(next.replace('https://graph.microsoft.com/v1.0',''));
-      files=files.concat(res.value||[]);
+      for(const f of res.value||[])if(f&&f.id&&!seen.has(f.id)){seen.add(f.id);files.push(f);}
       next=res['@odata.nextLink']||null;
+      pages++;
     }
+    if(pages>1)console.warn(`OneDrive search returned ${pages} pages (${files.length} different files) — some files may be missing`);
     files=files.filter(f=>
       f.name&&f.name.endsWith('.json')&&
       !f.name.startsWith('_')&&
