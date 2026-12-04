@@ -318,9 +318,10 @@ function sysLabel(s){return !s?'(no system selected)':s==='N/A'?'single system (
 const FLOOR_SCOPE='Concealed Floor Panel Piping';
 function isFloorScope(d){return !!d&&/floor/i.test(d.system_scope||'');}
 // System Scope drop-down (a plain list, so every choice is always visible).
-// The floor panel choice only for QC-5.0; a value saved earlier that is not in the list is kept as its own option.
+// QC-5.0: wall or floor panel; the other water tests have only their own scope (each has its own column).
+// A value saved earlier that is not in the list is kept as its own option.
 function scopeOptions(cur){
-  const list=['Concealed Wall Piping',...(currentTestCtx?.testType==='QC-5.0'?[FLOOR_SCOPE]:[]),'Closed Wall Piping','Collector Piping','Full System with Water Mixers'];
+  const list=currentTestCtx?.testType==='QC-5.0'?['Concealed Wall Piping',FLOOR_SCOPE]:[currentScopeDefault()].filter(Boolean);
   if(cur&&!list.includes(cur))list.push(cur);
   const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
   return list.map(v=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(v)}</option>`).join('');
