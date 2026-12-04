@@ -547,7 +547,9 @@ async function ensureProjectFolderAndLoad(){
 async function ensureModuleFolder(modName){
   if(moduleFolderIds[modName])return moduleFolderIds[modName];
   const projFolder=await ensureRootFolders();
-  const modFolder=await ensureFolder(projFolder.id,modName);
+  const blk=modBlockFolder(getProjectCfg(),modName);   // projects with blocks: module folder inside its block folder
+  const parent=blk?await ensureFolder(projFolder.id,blk):projFolder;
+  const modFolder=await ensureFolder(parent.id,modName);
   moduleFolderIds[modName]=modFolder.id;
   return modFolder.id;
 }
@@ -664,7 +666,7 @@ async function loadModuleFromDrive(modName){
   const projCfg=getProjectCfg();
   let meta;
   try{
-    meta=await graphRequest(`/me/drive/root:/Nordic_QC3/${projCfg.folder}/${modName}/${moduleFileName(modName)}?$select=id,eTag,parentReference`);
+    meta=await graphRequest(`/me/drive/root:/Nordic_QC3/${projCfg.folder}/${modFolderPath(projCfg,modName)}/${moduleFileName(modName)}?$select=id,eTag,parentReference`);
   }catch(e){
     if(/Graph 404/.test(e.message))return false; // no JSON (or folder) yet
     throw e;
@@ -879,7 +881,7 @@ async function loadQC2Status(mod,force){
   if(!msConnected||(!force&&qc2Cache[key]&&qc2Cache[key]!=='err'))return;
   qc2Cache[key]='loading';
   try{
-    const cfg=getProjectCfg(),seg=[ 'Nordic_QC3',cfg.folder,mod,mod+' Dimensions QC-2',mod.replace(/[ -]/g,'')+'_QC-2.json'].map(encodeURIComponent).join('/');
+    const cfg=getProjectCfg(),seg=[ 'Nordic_QC3',cfg.folder,...modFolderPath(cfg,mod).split('/'),mod+' Dimensions QC-2',mod.replace(/[ -]/g,'')+'_QC-2.json'].map(encodeURIComponent).join('/');
     let r=await graphRequest(`/me/drive/root:/${seg}:/content`);
     if(r&&typeof r.text==='function')r=JSON.parse(await r.text());
     qc2Cache[key]={result:(r&&r.result)||'',date:(r&&r.date)||''};
@@ -1385,6 +1387,10 @@ function projGroups(cfg){return cfg.groups||[{name:'',modules:cfg.modules}];}
 function modInfoText(cfg,m){return (cfg.info&&cfg.info[m])||'';}
 function modNormQ(s){return String(s||'').toLowerCase().replace(/[\s\-_.·]/g,'');}
 function modBlockOf(cfg,m){if(!cfg.groups)return '';const g=cfg.groups.find(g=>g.modules.includes(m));return g?g.name:'';}
+// OneDrive: in a project with blocks each module folder is inside its block folder, numbered in production order
+// (GER_OLB_QC/1 Block B1/OLB 007-1/…). Projects without blocks: GER_CS_QC/CS 0-1/…
+function modBlockFolder(cfg,m){if(!cfg||!cfg.groups)return '';const i=cfg.groups.findIndex(g=>g.modules.includes(m));return i<0?'':`${i+1} Block ${cfg.groups[i].name}`;}
+function modFolderPath(cfg,m){const b=modBlockFolder(cfg,m);return b?b+'/'+m:m;}
 function modVisible(cfg,m){
   if(!modFilter)modFilter={q:'',blk:'',proj:''};
   if(modFilter.blk&&modBlockOf(cfg,m)!==modFilter.blk)return false;
@@ -1453,8 +1459,20 @@ function uzskSchedule(delay=5000){
   if(uzskOff)return;
   clearTimeout(uzskTimer);uzskTimer=setTimeout(uzskRun,delay);
 }
-async function uzskRun(force){
-  if(uzskBusy){uzskAgain=true;return;}
+// OneDrive answers 429/503 when too many requests come at once: wait (Retry-After) and try again instead of losing the write
+async function uzskFetch(url,opts){
+  for(let a=0;;a++){
+    while(typeof graphPauseUntil!=='undefined'&&Date.now()<graphPauseUntil)await new Promise(r=>setTimeout(r,Math.min(1000,graphPauseUntil-Date.now())));
+    if(a&&opts&&opts.headers)opts.headers.Authorization='Bearer '+await ensureToken();
+    const r=await fetch(url,opts);
+    if((r.status!==429&&r.status!==503)||a>=5)return r;
+    const ra=parseInt(r.headers.get('Retry-After')||'',10),wait=Math.min(120,ra>0?ra:5*2**a);
+    console.info(`Moduļu uzskaite: OneDrive busy (${r.status}) — retrying in ${wait} s`);
+    if(typeof graphPause==='function')graphPause(wait);
+    await new Promise(r=>setTimeout(r,wait*1000));
+  }
+}
+async function uzskRun(force){  if(uzskBusy){uzskAgain=true;return;}
   let want;try{want=uzskDesired();}catch(e){console.warn('uzskaite',e);return;}
   if(!want||!want.items.length)return;
   const sig=JSON.stringify(want);if(!force&&sig===uzskLastSig)return;   // nothing new since the last run
@@ -1462,11 +1480,11 @@ async function uzskRun(force){
   try{
     const token=await ensureToken();
     const h={Authorization:'Bearer '+token,'Content-Type':'application/json'};
-    const f=await fetch(`${GRAPH_BASE}/me/drive/root:/${UZSK_FILE.split('/').map(encodeURIComponent).join('/')}?$select=id`,{headers:h});
+    const f=await uzskFetch(`${GRAPH_BASE}/me/drive/root:/${UZSK_FILE.split('/').map(encodeURIComponent).join('/')}?$select=id`,{headers:h});
     if(f.status===404){uzskOff=true;console.info('Moduļu uzskaite: file not found',UZSK_FILE);return;}
     if(!f.ok)throw new Error('file '+f.status);
     const base=`${GRAPH_BASE}/me/drive/items/${(await f.json()).id}/workbook`;
-    const rr=await fetch(`${base}/tables('${UZSK_TABLE}')/range?$select=address,values`,{headers:h});
+    const rr=await uzskFetch(`${base}/tables('${UZSK_TABLE}')/range?$select=address,values`,{headers:h});
     if(!rr.ok)throw new Error('table '+rr.status);
     const rg=await rr.json();
     const mA=/^(.*)!\$?([A-Z]+)\$?(\d+)/.exec(rg.address||'');if(!mA)throw new Error('address '+rg.address);
@@ -1474,7 +1492,7 @@ async function uzskRun(force){
     const V=rg.values,hdr=V[0].map(x=>String(x).trim()),iP=hdr.indexOf('Projekts'),iM=hdr.indexOf('Modulis');
     if(iP<0||iM<0)throw new Error('columns Projekts/Modulis not found');
     let mine={};try{mine=JSON.parse(localStorage.getItem('uzsk_written')||'{}');}catch(e){}
-    const pre=uzskNorm(want.project);let n=0;
+    const pre=uzskNorm(want.project);let n=0,busy=0;
     for(const it of want.items){
       const ci=hdr.indexOf(it.col);if(ci<0)continue;
       const rows=[];for(let r=1;r<V.length;r++)if(uzskNorm(V[r][iM])===uzskNorm(it.mod))rows.push(r);
@@ -1486,12 +1504,13 @@ async function uzskRun(force){
       if(!(empty||mine[key]===cur))continue;               // typed by hand → leave it
       if(it.value==='N/A'&&!empty)continue;
       const body={values:[[it.value]]};if(typeof it.value==='number')body.numberFormat=[['dd.mm.yy']];
-      const w=await fetch(`${base}/worksheets('${encodeURIComponent(sheet.replace(/'/g,"''"))}')/range(address='${uzskColName(c0+ci)}${r0+ri}')`,
+      const w=await uzskFetch(`${base}/worksheets('${encodeURIComponent(sheet.replace(/'/g,"''"))}')/range(address='${uzskColName(c0+ci)}${r0+ri}')`,
         {method:'PATCH',headers:h,body:JSON.stringify(body)});
-      if(w.ok){mine[key]=it.value;V[ri][ci]=it.value;n++;}else console.warn('uzskaite write',it,w.status);
+      if(w.ok){mine[key]=it.value;V[ri][ci]=it.value;n++;}else{if(w.status===429||w.status===503)busy++;console.warn('uzskaite write',it,w.status);}
     }
     try{localStorage.setItem('uzsk_written',JSON.stringify(mine));}catch(e){}
-    uzskLastSig=sig;
+    uzskLastSig=busy?'':sig;
+    if(busy){console.info(`Moduļu uzskaite: ${busy} cell(s) not written (OneDrive busy) — next try in 2 min`);setTimeout(()=>uzskSchedule(0),120000);}
     if(n)setStatus(`Moduļu uzskaite updated ✓ (${n})`);
   }catch(e){console.warn('Moduļu uzskaite',e);}
   finally{uzskBusy=false;if(uzskAgain){uzskAgain=false;uzskSchedule(1000);}}
@@ -1905,7 +1924,7 @@ function saveAllProtocols(){
 
 // ---- INIT ----
 // Version shown under the title: version number + when this file was uploaded (to see that an update is live)
-const APP_VERSION='3.33';
+const APP_VERSION='3.34';
 (function showVersion(){
   const d=new Date(document.lastModified),p=n=>String(n).padStart(2,'0'),el=document.getElementById('app-version');
   if(el)el.textContent=`v${APP_VERSION}`+(isNaN(d)?'':` · upd. ${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`);
