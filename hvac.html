@@ -317,6 +317,14 @@ function sysLabel(s){return !s?'(no system selected)':s==='N/A'?'single system (
 // QC-5.0 in the floor panel (WC modules): the same test as Concealed Wall, but its own entry next to the wall test
 const FLOOR_SCOPE='Concealed Floor Panel Piping';
 function isFloorScope(d){return !!d&&/floor/i.test(d.system_scope||'');}
+// System Scope drop-down (a plain list, so every choice is always visible).
+// The floor panel choice only for QC-5.0; a value saved earlier that is not in the list is kept as its own option.
+function scopeOptions(cur){
+  const list=['Concealed Wall Piping',...(currentTestCtx?.testType==='QC-5.0'?[FLOOR_SCOPE]:[]),'Closed Wall Piping','Collector Piping','Full System with Water Mixers'];
+  if(cur&&!list.includes(cur))list.push(cur);
+  const esc=s=>String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  return list.map(v=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc(v)}</option>`).join('');
+}
 function findExistingTest(mod,tk,sysNo,exceptFileId,floor=false){
   const modState=(testsData[currentProject]||{})[mod]||{};
   const hit=Object.entries(modState).find(([k,v])=>v&&v.data&&v.fileId&&v.fileId!==exceptFileId&&
@@ -330,7 +338,7 @@ function initSysnoWarning(){
   if(!sel)return;
   if(!document.getElementById('sysno-warn'))sel.insertAdjacentHTML('afterend','<div id="sysno-warn" style="display:none;margin-top:6px;padding:8px 10px;border-radius:8px;background:#fff3e0;border:1px solid #f0b56b;color:#8a4b00;font-size:12px;line-height:1.4"></div>');
   sel.addEventListener('change',updateSysnoWarning);
-  document.getElementById('f-scope')?.addEventListener('input',updateSysnoWarning);
+  document.getElementById('f-scope')?.addEventListener('change',updateSysnoWarning);
   updateSysnoWarning();
 }
 function updateSysnoWarning(){
@@ -1311,14 +1319,7 @@ function renderWaterForm(d,testType){
       <div class="form-group"><label>Project</label><input type="text" value="${proj().label}" readonly style="background:#f0f0f0"/></div>
       <div class="form-group"><label>Module No.</label><input type="text" value="${currentTestCtx.module}" readonly style="background:#f0f0f0"/></div>
       <div class="form-group"><label>System Scope</label>
-        <input list="scope-list" id="f-scope" value="${d.system_scope||currentScopeDefault()}" placeholder="Select or type..."/>
-        <datalist id="scope-list">
-          <option value="Concealed Wall Piping"/>
-          <option value="${FLOOR_SCOPE}"/>
-          <option value="Closed Wall Piping"/>
-          <option value="Collector Piping"/>
-          <option value="Full System with Water Mixers"/>
-        </datalist></div>
+        <select id="f-scope">${scopeOptions(d.system_scope||currentScopeDefault())}</select></div>
       <div class="form-group"><label>System No.</label>
         <select id="f-sysno">
           <option value="">— Select —</option>
