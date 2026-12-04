@@ -379,8 +379,8 @@ const PROJECTS={
   ISL_Holaborg:{label:'ISL Holaborg',folder:'ISL_Holaborg_QC',modules:['HLB 1-1','HLB 1-2','HLB 2','HLB 3-1','HLB 3-2','HLB 4','HLB 5-1','HLB 5-2']},
   ISL_Jorfi:{label:'ISL Jorfi',folder:'ISL_Jorfi_QC',modules:['JF 1-1','JF 1-2','JF 2','JF 3-1','JF 3-2']},
   ISL_Mariuborg:{label:'ISL Mariuborg',folder:'ISL_Mariuborg_QC',modules:['MB 1-1','MB 1-2','MB 2','MB 3-1','MB 3-2']},
-  GER_CS:{label:'GER CS Chimney Street',folder:'GER_CS_QC',modules:[0,1,2].flatMap(a=>[1,2,3,4,5,6,7,8].map(b=>`CS ${a}-${b}`))},
-  GER_OLB:{label:'GER Oldenburg',folder:'GER_OLB_QC',address:'Oldenburg, Germany',groups:OLB_GROUPS,info:OLB_INFO,oldId:OLB_OLDID,modules:OLB_GROUPS.flatMap(g=>g.modules)}
+  GER_CS:{label:'GER CS Chimney Street',folder:'GER_Chimney Street_QC',modules:[0,1,2].flatMap(a=>[1,2,3,4,5,6,7,8].map(b=>`CS ${a}-${b}`))},
+  GER_OLB:{label:'GER Oldenburg',folder:'GER_Oldenburg_QC',address:'Oldenburg, Germany',groups:OLB_GROUPS,info:OLB_INFO,oldId:OLB_OLDID,modules:OLB_GROUPS.flatMap(g=>g.modules)}
 };
 const TOL={P:7,G:7,H:3};               // QC-2 permissible deviations, mm
 const PLAN_TOL_DEFAULT=5;              // other dimensions measured on the plan, mm
@@ -1669,7 +1669,7 @@ function modInfoText(cfg,m){return (cfg.info&&cfg.info[m])||'';}
 function modNormQ(s){return String(s||'').toLowerCase().replace(/[\s\-_.·]/g,'');}
 function modBlockOf(cfg,m){if(!cfg.groups)return '';const g=cfg.groups.find(g=>g.modules.includes(m));return g?g.name:'';}
 // OneDrive: in a project with blocks each module folder is inside its block folder, numbered in production order
-// (GER_OLB_QC/1 Block B1/OLB 007-1/…). Projects without blocks: GER_CS_QC/CS 0-1/…
+// (GER_Oldenburg_QC/1 Block B1/OLB 007-1/…). Projects without blocks: GER_Chimney Street_QC/CS 0-1/…
 function modBlockFolder(cfg,m){if(!cfg||!cfg.groups)return '';const i=cfg.groups.findIndex(g=>g.modules.includes(m));return i<0?'':`${i+1} Block ${cfg.groups[i].name}`;}
 function modFolderPath(cfg,m){const b=modBlockFolder(cfg,m);return b?b+'/'+m:m;}
 function modVisible(cfg,m){

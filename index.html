@@ -324,11 +324,11 @@ const PROJECTS={
   },
   'GER_CS':{
     label:'GER CS Chimney Street',
-    folder:'GER_CS_QC',
+    folder:'GER_Chimney Street_QC',
     address:'Germany',
     modules:[0,1,2].flatMap(a=>[1,2,3,4,5,6,7,8].map(b=>`CS ${a}-${b}`))
   },
-  'GER_OLB':{label:'GER Oldenburg',folder:'GER_OLB_QC',address:'Oldenburg, Germany',groups:OLB_GROUPS,info:OLB_INFO,oldId:OLB_OLDID,modules:OLB_GROUPS.flatMap(g=>g.modules)}
+  'GER_OLB':{label:'GER Oldenburg',folder:'GER_Oldenburg_QC',address:'Oldenburg, Germany',groups:OLB_GROUPS,info:OLB_INFO,oldId:OLB_OLDID,modules:OLB_GROUPS.flatMap(g=>g.modules)}
 };
 
 let currentProject='ISL_Holaborg';
@@ -1388,7 +1388,7 @@ function modInfoText(cfg,m){return (cfg.info&&cfg.info[m])||'';}
 function modNormQ(s){return String(s||'').toLowerCase().replace(/[\s\-_.·]/g,'');}
 function modBlockOf(cfg,m){if(!cfg.groups)return '';const g=cfg.groups.find(g=>g.modules.includes(m));return g?g.name:'';}
 // OneDrive: in a project with blocks each module folder is inside its block folder, numbered in production order
-// (GER_OLB_QC/1 Block B1/OLB 007-1/…). Projects without blocks: GER_CS_QC/CS 0-1/…
+// (GER_Oldenburg_QC/1 Block B1/OLB 007-1/…). Projects without blocks: GER_Chimney Street_QC/CS 0-1/…
 function modBlockFolder(cfg,m){if(!cfg||!cfg.groups)return '';const i=cfg.groups.findIndex(g=>g.modules.includes(m));return i<0?'':`${i+1} Block ${cfg.groups[i].name}`;}
 function modFolderPath(cfg,m){const b=modBlockFolder(cfg,m);return b?b+'/'+m:m;}
 function modVisible(cfg,m){
@@ -1924,7 +1924,7 @@ function saveAllProtocols(){
 
 // ---- INIT ----
 // Version shown under the title: version number + when this file was uploaded (to see that an update is live)
-const APP_VERSION='3.34';
+const APP_VERSION='3.35';
 (function showVersion(){
   const d=new Date(document.lastModified),p=n=>String(n).padStart(2,'0'),el=document.getElementById('app-version');
   if(el)el.textContent=`v${APP_VERSION}`+(isNaN(d)?'':` · upd. ${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`);
