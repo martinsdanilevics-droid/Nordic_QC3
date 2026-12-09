@@ -328,7 +328,7 @@ const PROJECTS={
     address:'Germany',
     modules:[0,1,2].flatMap(a=>[1,2,3,4,5,6,7,8].map(b=>`CS ${a}-${b}`))
   },
-  'GER_OLB':{label:'GER Oldenburg',folder:'GER_Oldenburg_QC',address:'Oldenburg, Germany',groups:OLB_GROUPS,activeBlock:'B1',info:OLB_INFO,oldId:OLB_OLDID,modules:OLB_GROUPS.flatMap(g=>g.modules)}
+  'GER_OLB':{label:'GER Oldenburg',folder:'GER_Oldenburg_QC',address:'Oldenburg, Germany',groups:OLB_GROUPS,activeBlock:'B1',pm:'Jānis Goloveckis',info:OLB_INFO,oldId:OLB_OLDID,modules:OLB_GROUPS.flatMap(g=>g.modules)}
 };
 
 let currentProject='ISL_Holaborg';
@@ -1133,9 +1133,17 @@ function switchProject(projKey){
   saveToLocalCache();
 }
 
+// Project manager: the project's own pm, else the general default. 'Eva Litauniece' saved earlier only as the
+// general default is replaced by the project's own manager (shown in the form and the protocol).
+const DEFAULT_PM='Eva Litauniece';
+function modPM(n,saved){
+  const k=Object.keys(PROJECTS).find(k=>PROJECTS[k].modules.includes(n)),own=k&&PROJECTS[k].pm;
+  if(saved&&!(own&&saved===DEFAULT_PM))return saved;
+  return own||DEFAULT_PM;
+}
 function initProjectModules(projKey){
   PROJECTS[projKey].modules.forEach(n=>{
-    if(!modules[n])modules[n]={meta:{inspector:'Mārtiņš Danilevičs',pm:'Eva Litauniece',date:''},items:freshItems()};
+    if(!modules[n])modules[n]={meta:{inspector:'Mārtiņš Danilevičs',pm:modPM(n),date:''},items:freshItems()};
   });
 }
 
@@ -1164,7 +1172,7 @@ function switchModule(name){
   document.getElementById('module-content').style.display='block';
   const meta=modules[name].meta;
   document.getElementById('inspector-input').value=meta.inspector||'Mārtiņš Danilevičs';
-  document.getElementById('pm-input').value=meta.pm||'Eva Litauniece';
+  document.getElementById('pm-input').value=modPM(name,meta.pm);
   document.getElementById('date-input').value=meta.date||new Date().toISOString().split('T')[0];
   setDecisionUI(meta.decision||'');
   filter='all';
@@ -1742,7 +1750,7 @@ async function buildProtocol(modName){
   }
   const meta=mod.meta||{};
   const inspector=meta.inspector||'—';
-  const pm=meta.pm||'—';
+  const pm=modPM(modName,meta.pm)||'—';
   const dateVal=meta.date;
   const date=dateVal?new Date(dateVal).toLocaleDateString('en-GB'):new Date().toLocaleDateString('en-GB');
   const ok=mod.items.filter(i=>i.status==='accepted').length;
@@ -1937,7 +1945,7 @@ function saveAllProtocols(){
 
 // ---- INIT ----
 // Version shown under the title: version number + when this file was uploaded (to see that an update is live)
-const APP_VERSION='3.36';
+const APP_VERSION='3.37';
 (function showVersion(){
   const d=new Date(document.lastModified),p=n=>String(n).padStart(2,'0'),el=document.getElementById('app-version');
   if(el)el.textContent=`v${APP_VERSION}`+(isNaN(d)?'':` · upd. ${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`);
@@ -1947,7 +1955,7 @@ function initDropdown(){
   fillModuleSelect(sel,getProjectCfg(),'<option value="">— Select module —</option>');
   Object.entries(PROJECTS).forEach(([pk,proj])=>{
     proj.modules.forEach(n=>{
-      if(!modules[n])modules[n]={meta:{inspector:'Mārtiņš Danilevičs',pm:'Eva Litauniece',date:''},items:freshItems()};
+      if(!modules[n])modules[n]={meta:{inspector:'Mārtiņš Danilevičs',pm:modPM(n),date:''},items:freshItems()};
     });
   });
 }
