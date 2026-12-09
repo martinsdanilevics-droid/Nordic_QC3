@@ -263,7 +263,7 @@ const PROJECTS={
   ISL_Jorfi:{label:'ISL Jorfi',folder:'ISL_Jorfi_QC',modules:['JF 1-1','JF 1-2','JF 2','JF 3-1','JF 3-2']},
   ISL_Mariuborg:{label:'ISL Mariuborg',folder:'ISL_Mariuborg_QC',modules:['MB 1-1','MB 1-2','MB 2','MB 3-1','MB 3-2']},
   GER_CS:{label:'GER CS Chimney Street',folder:'GER_Chimney Street_QC',modules:['CS 0-1','CS 0-2','CS 0-3','CS 0-4','CS 0-5','CS 0-6','CS 0-7','CS 0-8','CS 1-1','CS 1-2','CS 1-3','CS 1-4','CS 1-5','CS 1-6','CS 1-7','CS 1-8','CS 2-1','CS 2-2','CS 2-3','CS 2-4','CS 2-5','CS 2-6','CS 2-7','CS 2-8']},
-  GER_OLB:{label:'GER Oldenburg',folder:'GER_Oldenburg_QC',address:'Oldenburg, Germany',groups:OLB_GROUPS,info:OLB_INFO,oldId:OLB_OLDID,modules:OLB_GROUPS.flatMap(g=>g.modules)}
+  GER_OLB:{label:'GER Oldenburg',folder:'GER_Oldenburg_QC',address:'Oldenburg, Germany',groups:OLB_GROUPS,activeBlock:'B1',info:OLB_INFO,oldId:OLB_OLDID,modules:OLB_GROUPS.flatMap(g=>g.modules)}
 };
 
 const TEST_TYPES={
@@ -2048,8 +2048,8 @@ function modBlockFolder(cfg,m){if(!cfg||!cfg.groups)return '';const i=cfg.groups
 function modFolderPath(cfg,m){const b=modBlockFolder(cfg,m);return b?b+'/'+m:m;}
 function modVisible(cfg,m){
   if(!modFilter)modFilter={q:'',blk:'',proj:''};
-  if(modFilter.blk&&modBlockOf(cfg,m)!==modFilter.blk)return false;
-  const words=String(modFilter.q||'').split(/\s+/).map(modNormQ).filter(Boolean);if(!words.length)return true;
+  const words=String(modFilter.q||'').split(/\s+/).map(modNormQ).filter(Boolean);
+  if(!words.length)return !modFilter.blk||modBlockOf(cfg,m)===modFilter.blk;   // a search looks in all blocks
   const hay=modNormQ(m+' '+modInfoText(cfg,m)+' '+((cfg.oldId&&cfg.oldId[m])||''));
   return words.every(w=>hay.includes(w));   // every word must match, e.g. "2.OG A5"
 }
@@ -2057,18 +2057,31 @@ function blockTitle(cfg,g,ix){
   const n=['1st','2nd','3rd','4th','5th','6th'][ix]||((ix+1)+'th');
   return `Block ${g.name} <span class="blk-sub">· ${n} in production · ${g.modules.length} modules</span>`;
 }
+// Block shown when the project opens: the one last chosen on this device, or else the project's `activeBlock`
+// (the block now in production). When `activeBlock` is changed in the code, every device switches to the new block.
+function modStartBlk(p){
+  const cfg=PROJECTS[p]||{},act=cfg.activeBlock||'';
+  try{const s=JSON.parse(localStorage.getItem('modBlk_'+p)||'null');
+    if(s&&s.active===act&&(s.blk===''||(cfg.groups||[]).some(g=>g.name===s.blk)))return s.blk;}catch(e){}
+  return act;
+}
+function modSetBlk(b){
+  modFilter.blk=b;
+  try{localStorage.setItem('modBlk_'+currentProject,JSON.stringify({blk:b,active:(PROJECTS[currentProject]||{}).activeBlock||''}));}catch(e){}
+  applyModFilter();
+}
 // search box + block buttons, drawn once per project (so typing keeps focus)
 function renderModTools(id){
   const el=document.getElementById(id);if(!el)return;
   const cfg=PROJECTS[currentProject];
   if(!modFilter)modFilter={q:'',blk:'',proj:''};
-  if(modFilter.proj!==currentProject){modFilter={q:'',blk:'',proj:currentProject};el.dataset.proj='';}
+  if(modFilter.proj!==currentProject){modFilter={q:'',blk:modStartBlk(currentProject),proj:currentProject};el.dataset.proj='';}
   if(!cfg.groups){el.innerHTML='';el.style.display='none';return;}
   el.style.display='';
   if(el.dataset.proj===currentProject){applyModFilter();return;}
   el.dataset.proj=currentProject;
   el.innerHTML=`<input type="search" class="mod-q" id="mod-q" autocomplete="off" placeholder="🔍 Find module — e.g. 007-1, 2.OG, A5" oninput="modFilter.q=this.value;applyModFilter()" onkeydown="if(event.key==='Enter')modOpenFirst()">
-    <div class="blk-chips">${['',...cfg.groups.map(g=>g.name)].map(b=>`<button type="button" class="blk-chip" data-b="${b}" onclick="modFilter.blk='${b}';applyModFilter()">${b?'Block '+b:'All'}</button>`).join('')}</div>
+    <div class="blk-chips">${['',...cfg.groups.map(g=>g.name)].map(b=>`<button type="button" class="blk-chip" data-b="${b}" onclick="modSetBlk('${b}')">${b?'Block '+b:'All'}</button>`).join('')}</div>
     <span class="mod-q-count" id="mod-q-count"></span>`;
   applyModFilter();
 }

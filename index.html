@@ -328,7 +328,7 @@ const PROJECTS={
     address:'Germany',
     modules:[0,1,2].flatMap(a=>[1,2,3,4,5,6,7,8].map(b=>`CS ${a}-${b}`))
   },
-  'GER_OLB':{label:'GER Oldenburg',folder:'GER_Oldenburg_QC',address:'Oldenburg, Germany',groups:OLB_GROUPS,info:OLB_INFO,oldId:OLB_OLDID,modules:OLB_GROUPS.flatMap(g=>g.modules)}
+  'GER_OLB':{label:'GER Oldenburg',folder:'GER_Oldenburg_QC',address:'Oldenburg, Germany',groups:OLB_GROUPS,activeBlock:'B1',info:OLB_INFO,oldId:OLB_OLDID,modules:OLB_GROUPS.flatMap(g=>g.modules)}
 };
 
 let currentProject='ISL_Holaborg';
@@ -1393,8 +1393,8 @@ function modBlockFolder(cfg,m){if(!cfg||!cfg.groups)return '';const i=cfg.groups
 function modFolderPath(cfg,m){const b=modBlockFolder(cfg,m);return b?b+'/'+m:m;}
 function modVisible(cfg,m){
   if(!modFilter)modFilter={q:'',blk:'',proj:''};
-  if(modFilter.blk&&modBlockOf(cfg,m)!==modFilter.blk)return false;
-  const words=String(modFilter.q||'').split(/\s+/).map(modNormQ).filter(Boolean);if(!words.length)return true;
+  const words=String(modFilter.q||'').split(/\s+/).map(modNormQ).filter(Boolean);
+  if(!words.length)return !modFilter.blk||modBlockOf(cfg,m)===modFilter.blk;   // a search looks in all blocks
   const hay=modNormQ(m+' '+modInfoText(cfg,m)+' '+((cfg.oldId&&cfg.oldId[m])||''));
   return words.every(w=>hay.includes(w));   // every word must match, e.g. "2.OG A5"
 }
@@ -1402,18 +1402,31 @@ function blockTitle(cfg,g,ix){
   const n=['1st','2nd','3rd','4th','5th','6th'][ix]||((ix+1)+'th');
   return `Block ${g.name} <span class="blk-sub">· ${n} in production · ${g.modules.length} modules</span>`;
 }
+// Block shown when the project opens: the one last chosen on this device, or else the project's `activeBlock`
+// (the block now in production). When `activeBlock` is changed in the code, every device switches to the new block.
+function modStartBlk(p){
+  const cfg=PROJECTS[p]||{},act=cfg.activeBlock||'';
+  try{const s=JSON.parse(localStorage.getItem('modBlk_'+p)||'null');
+    if(s&&s.active===act&&(s.blk===''||(cfg.groups||[]).some(g=>g.name===s.blk)))return s.blk;}catch(e){}
+  return act;
+}
+function modSetBlk(b){
+  modFilter.blk=b;
+  try{localStorage.setItem('modBlk_'+currentProject,JSON.stringify({blk:b,active:(PROJECTS[currentProject]||{}).activeBlock||''}));}catch(e){}
+  applyModFilter();
+}
 // search box + block buttons, drawn once per project (so typing keeps focus)
 function renderModTools(id){
   const el=document.getElementById(id);if(!el)return;
   const cfg=PROJECTS[currentProject];
   if(!modFilter)modFilter={q:'',blk:'',proj:''};
-  if(modFilter.proj!==currentProject){modFilter={q:'',blk:'',proj:currentProject};el.dataset.proj='';}
+  if(modFilter.proj!==currentProject){modFilter={q:'',blk:modStartBlk(currentProject),proj:currentProject};el.dataset.proj='';}
   if(!cfg.groups){el.innerHTML='';el.style.display='none';return;}
   el.style.display='';
   if(el.dataset.proj===currentProject){applyModFilter();return;}
   el.dataset.proj=currentProject;
   el.innerHTML=`<input type="search" class="mod-q" id="mod-q" autocomplete="off" placeholder="🔍 Find module — e.g. 007-1, 2.OG, A5" oninput="modFilter.q=this.value;applyModFilter()" onkeydown="if(event.key==='Enter')modOpenFirst()">
-    <div class="blk-chips">${['',...cfg.groups.map(g=>g.name)].map(b=>`<button type="button" class="blk-chip" data-b="${b}" onclick="modFilter.blk='${b}';applyModFilter()">${b?'Block '+b:'All'}</button>`).join('')}</div>
+    <div class="blk-chips">${['',...cfg.groups.map(g=>g.name)].map(b=>`<button type="button" class="blk-chip" data-b="${b}" onclick="modSetBlk('${b}')">${b?'Block '+b:'All'}</button>`).join('')}</div>
     <span class="mod-q-count" id="mod-q-count"></span>`;
   applyModFilter();
 }
@@ -1924,7 +1937,7 @@ function saveAllProtocols(){
 
 // ---- INIT ----
 // Version shown under the title: version number + when this file was uploaded (to see that an update is live)
-const APP_VERSION='3.35';
+const APP_VERSION='3.36';
 (function showVersion(){
   const d=new Date(document.lastModified),p=n=>String(n).padStart(2,'0'),el=document.getElementById('app-version');
   if(el)el.textContent=`v${APP_VERSION}`+(isNaN(d)?'':` · upd. ${p(d.getDate())}.${p(d.getMonth()+1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`);
