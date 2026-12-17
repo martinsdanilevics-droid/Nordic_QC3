@@ -285,16 +285,34 @@ select.top-sel option{background:#1a3a2a;color:#fff;}
 .pan-card .pc-d{font-size:12px;color:#555;margin-top:4px}
 .res-chip{display:inline-block;padding:2px 9px;border-radius:10px;font-size:11px;font-weight:700}
 .res-chip.Approved{background:#dff2e3;color:#1f6b2a}.res-chip.Not{background:#fde4e4;color:#b3261e}.res-chip.Pending{background:#fff1d6;color:#9a5a00}.res-chip.none{background:#eee;color:#888}
-.p-layout{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;align-items:start}
-@media(max-width:900px){.p-layout{grid-template-columns:1fr}}
+.p-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+.p-layout>*{min-width:0}
+@media(max-width:900px){.p-layout{grid-template-columns:minmax(0,1fr)}}
 .drw-box{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:8px;position:relative}
 .drw-wrap{position:relative;overflow:auto;max-height:72vh;-webkit-overflow-scrolling:touch}
 .drw-stage{position:relative;margin:0 auto}
 .drw-stage canvas{display:block}
-.dm{position:absolute;border:2px dashed rgba(37,99,235,.6);border-radius:5px;background:rgba(37,99,235,.08);cursor:pointer;padding:0 3px;font-weight:800;font-size:12px;color:#1d4ed8;display:flex;align-items:center;justify-content:center;white-space:nowrap}
-.dm.ok{border:2px solid #2e7d32;background:rgba(46,125,50,.14);color:#1f6b2a}
-.dm.bad{border:2px solid #c62828;background:rgba(198,40,40,.14);color:#b3261e}
-.dm.sel{box-shadow:0 0 0 3px #f59e0b}
+/* labels A1 … D2 on the drawing (finger size; never over the drawing's numbers) */
+.dl{position:absolute;z-index:3;border:2px solid #2563eb;border-radius:14px;background:rgba(255,255,255,.93);cursor:pointer;padding:3px 10px;min-height:30px;font-weight:800;font-size:15px;color:#1d4ed8;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.18);font-family:inherit}
+.dl.done{border-color:#555;color:#333}
+.dl.ok{border-color:#2e7d32;background:#e8f5ec;color:#1f6b2a}
+.dl.bad{border-color:#c62828;background:#fdecec;color:#b3261e}
+.dl.sel{box-shadow:0 0 0 4px #f59e0b}
+#drw-svg{position:absolute;left:0;top:0;pointer-events:none}
+.dnum{position:absolute;z-index:2;border:3px solid #f59e0b;border-radius:6px;background:rgba(245,158,11,.12);pointer-events:none}
+.drw-zoom{position:absolute;right:16px;top:14px;z-index:5;display:flex;gap:4px;align-items:center;background:rgba(255,255,255,.92);border-radius:10px;padding:4px;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.drw-zoom button{min-width:40px;height:38px;border:1px solid #ccc;border-radius:8px;background:#f7f7f7;font-size:18px;font-weight:800;color:#1a3a2a;cursor:pointer}
+.drw-zoom span{font-size:11px;color:#666;min-width:38px;text-align:center}
+.drw-pop{position:fixed;z-index:600;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:14px;width:290px;border:2px solid #2d5a3d}
+.drw-pop .pp-t{font-size:14px;color:#444;margin-bottom:4px}
+.drw-pop .pp-d{font-size:24px;font-weight:800;color:#1a3a2a}.drw-pop .pp-d small{font-size:13px;color:#777}
+.drw-pop input{width:100%;font-size:26px;padding:10px;border:2px solid #2d5a3d;border-radius:10px;text-align:center;margin:10px 0 4px}
+.drw-pop .pp-dev{font-size:14px;font-weight:700;min-height:20px;text-align:center}
+.drw-pop .pp-btns{display:flex;gap:8px;margin-top:8px}
+.drw-pop .pp-btns button{flex:1;padding:13px;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer}
+.drw-pop .pp-same{background:#fff;border:2px solid #2d5a3d;color:#2d5a3d}.drw-pop .pp-same:disabled{opacity:.4}
+.drw-pop .pp-clr{background:#f5f5f5;border:1px solid #ddd;color:#555}
+.drw-pop .pp-ok{background:#2d5a3d;border:none;color:#fff}
 .drw-msg{padding:30px;color:#777;font-size:13px;text-align:center}
 .mt{width:100%;border-collapse:collapse}
 .mt th{background:#f0f8f2;color:#2d5a3d;font-size:11px;padding:7px 6px;border:1px solid #ddd}
@@ -493,6 +511,7 @@ function guardLeave(proceed){
   return false;
 }
 function showView(v){
+  closePop();
   ['overview','module','panel'].forEach(x=>document.getElementById('view-'+x).style.display=x===v?'':'none');
   window.scrollTo(0,0);
 }
@@ -734,12 +753,14 @@ function renderPanel(){
     <span style="margin-left:auto" class="res-chip ${resCls(d.result)}" id="res-chip">${esc(d.result||'Not measured')}</span></h3>
     ${newer?`<div class="warn-box">⚠ The drawing was updated (${esc(i.file)}). The values below were measured against ${esc(d.drawing_file)}.</div>`:''}
     <div class="p-layout">
-      <div class="drw-box"><div class="drw-wrap" id="drw-wrap"><div class="drw-stage" id="drw-stage"><div class="drw-msg">Loading drawing…</div></div></div>
+      <div class="drw-box"><div class="drw-zoom"><button type="button" onclick="drwZoom(1/1.5)" title="Zoom out">−</button><span id="drw-zl">100%</span>
+          <button type="button" onclick="drwZoom(1.5)" title="Zoom in">+</button><button type="button" onclick="drwZoom(0)" title="Whole drawing">⤢</button></div>
+        <div class="drw-wrap" id="drw-wrap"><div class="drw-stage" id="drw-stage"><div class="drw-msg">Loading drawing…</div></div></div>
         <div class="hint" id="drw-hint" style="padding:4px 6px"></div></div>
       <div>
         <table class="mt"><thead><tr><th></th><th>Drawing</th><th>Measured, mm</th><th></th><th>Δ</th></tr></thead><tbody>
         ${MEAS.map(m=>`<tr id="row-${m.k}"><td class="l">${m.l}<small>${m.s}</small></td><td id="dr-${m.k}">${drawingOf(d,m.k)??'—'}</td>
-          <td><input type="number" inputmode="numeric" id="in-${m.k}" value="${esc(d.meas[m.k]??'')}" oninput="onMeas('${m.k}',this.value)" onfocus="selDim('${m.k[0]}')"/></td>
+          <td><input type="number" inputmode="numeric" id="in-${m.k}" value="${esc(d.meas[m.k]??'')}" oninput="onMeas('${m.k}',this.value)" onfocus="selDim('${m.k}')"/></td>
           <td><button class="ok-btn" title="Same as the drawing" onclick="sameAsDrawing('${m.k}')">✓</button></td>
           <td><span class="dv" id="dv-${m.k}"></span></td></tr>`).join('')}
         </tbody></table>
@@ -807,14 +828,57 @@ async function drawingItem(){
 // Panel size from the karkass drawing (SEMA, NH Engineering): the panel's two outer dimensions and its diagonal
 // are written on the drawing, with √(A² + B²) = D (±2 mm). The largest such triangle is the panel itself
 // (smaller ones are openings and parts). A = height (vertical on the drawing), B = width (horizontal).
+// Text box of a text item on the page as seen on screen (scale 1, page rotation included)
+function textBox(i,vp){
+  const t=i.transform,fs=Math.hypot(t[0],t[1])||1,u=[t[0]/fs,t[1]/fs],n=[t[2]/fs,t[3]/fs],e=t[4],f=t[5],w=i.width||fs*2;
+  const p=[[e,f],[e+u[0]*w,f+u[1]*w],[e+n[0]*fs,f+n[1]*fs],[e+u[0]*w+n[0]*fs,f+u[1]*w+n[1]*fs]].map(c=>vp.convertToViewportPoint(c[0],c[1]));
+  const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),l=Math.min(...xs),r=Math.max(...xs),tp=Math.min(...ys),b=Math.max(...ys);
+  return {l,r,t:tp,b,cx:(l+r)/2,cy:(tp+b)/2};
+}
+// Ordinate chain of one outer dimension: the numbers written in one line with it (0 … value).
+// Returns the screen position of value v as  pos = c + k·v  (y for the height chain, x for the width chain).
+// Where the numbers are crowded, SEMA pushes them apart, so only numbers standing alone are at their true place.
+function chainMembers(items,ref,axis){
+  const al=(a,b)=>Math.abs(a-b)<=2.5,bx=ref.box;
+  let mem=items.filter(i=>i.dir===ref.dir&&(axis==='y'?(al(i.box.r,bx.r)||al(i.box.l,bx.l)):(al(i.box.b,bx.b)||al(i.box.t,bx.t))));
+  const seen=new Set();mem=mem.filter(i=>!seen.has(i.v)&&seen.add(i.v));
+  const P=i=>axis==='y'?i.box.cy:i.box.cx,E=i=>axis==='y'?i.box.b-i.box.t:i.box.r-i.box.l;
+  const alone=mem.filter(i=>mem.every(j=>j===i||Math.abs(P(j)-P(i))>E(i)+1.5));
+  return {mem,alone,P};
+}
+function fitLine(pts,P){   // least squares pos = c + k·v, numbers off the line removed
+  pts=pts.slice();
+  for(let it=0;it<30&&pts.length>=2;it++){
+    const n=pts.length,sx=pts.reduce((s,i)=>s+i.v,0),sy=pts.reduce((s,i)=>s+P(i),0);
+    const sxx=pts.reduce((s,i)=>s+i.v*i.v,0),sxy=pts.reduce((s,i)=>s+i.v*P(i),0),den=n*sxx-sx*sx;if(!den)return null;
+    const k=(n*sxy-sx*sy)/den,c=(sy-k*sx)/n;
+    const res=pts.map(i=>Math.abs(P(i)-(c+k*i.v))),worst=Math.max(...res);
+    if(worst<=2)return {k,c,n};
+    pts.splice(res.indexOf(worst),1);
+  }
+  return null;
+}
+const median=a=>{const s=a.slice().sort((x,y)=>x-y);return s.length?s[Math.floor(s.length/2)]:null;};
+// Both chains: the drawing scale is the same in x and y; a chain with too few free numbers takes the other one's scale
+function fitChains(items,posA,posB){
+  const cy=chainMembers(items,posA,'y'),cx=chainMembers(items,posB,'x');
+  let fy=fitLine(cy.alone,cy.P),fx=fitLine(cx.alone,cx.P);
+  if(fy&&fy.k>=0)fy=null;if(fx&&fx.k<=0)fx=null;
+  const off=(ch,k)=>{const src=ch.alone.length?ch.alone:ch.mem;const c=median(src.map(i=>ch.P(i)-k*i.v));return c===null?null:{k,c,n:src.length};};
+  if(fy&&!fx)fx=off(cx,-fy.k);
+  if(fx&&!fy)fy=off(cy,-fx.k);
+  if(!fy||!fx)return null;
+  if(Math.abs(-fy.k-fx.k)/fx.k>0.06)return null;   // x and y scale must agree
+  return {fy,fx};
+}
 async function findPanelDims(doc){
   const page=await doc.getPage(1),tc=await page.getTextContent(),vp=page.getViewport({scale:1});
-  const items=tc.items.filter(i=>/^\d{3,5}$/.test(i.str.trim())).map(i=>{
-    const t=i.transform,fs=Math.hypot(t[0],t[1])||1,u=[t[0]/fs,t[1]/fs],n=[t[2]/fs,t[3]/fs],e=t[4],f=t[5],w=i.width||fs*2;
-    const corners=[[e,f],[e+u[0]*w,f+u[1]*w],[e+n[0]*fs,f+n[1]*fs],[e+u[0]*w+n[0]*fs,f+u[1]*w+n[1]*fs]];   // PDF space
+  const boxes=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>textBox(i,vp));     // all text: labels must not cover it
+  const items=tc.items.filter(i=>/^\d{1,5}$/.test(i.str.trim())).map(i=>{
+    const t=i.transform,fs=Math.hypot(t[0],t[1])||1;
     const d=pdfjsLib.Util.transform(vp.transform,t),ang=Math.abs(Math.atan2(d[1],d[0])*180/Math.PI);        // as seen on screen
     const dir=(ang<=10||ang>=170)?'h':Math.abs(ang-90)<=10?'v':'d';
-    return {v:+i.str.trim(),dir,corners,fs};});
+    return {v:+i.str.trim(),dir,fs,box:textBox(i,vp),sv:[d[0],d[1]]};});
   // SEMA writes ordinate dimensions across the measured direction: the height chain (left side) has horizontal
   // text, the width chain (bottom) vertical text; the diagonal is written along the slanted diagonal line.
   // Strict search first (D slanted, height text horizontal, width text vertical), then without the text directions.
@@ -824,12 +888,22 @@ async function findPanelDims(doc){
       if(Math.abs(Math.hypot(A,B)-D)<=2)return {D,A,B};}}
     return null;};
   const best=search('d','h','v')||search(null,'h','v')||search(null,null,null);
-  if(!best)return {page,vp,dims:null,pos:{}};
+  if(!best)return {page,vp,dims:null,pos:{},boxes,rect:null};
   const {A,B}=best;
   const pick=(v,dir)=>{const c=items.filter(i=>i.v===v).sort((a,b)=>b.fs-a.fs);return c.find(i=>i.dir===dir)||c[0]||null;};
   const pos={A:pick(A,'h'),B:pick(B,'v'),D:pick(best.D,'d')};
-  return {page,vp,dims:{A,B,D:best.D,check:Math.round(Math.hypot(A,B))},pos};
+  // Panel outline on the page (from the two ordinate chains): left/right = x of 0 / B, bottom/top = y of 0 / A
+  let rect=null;
+  const fc=pos.A&&pos.B&&fitChains(items,pos.A,pos.B),fy=fc&&fc.fy,fx=fc&&fc.fx;
+  if(fc){
+    rect={x0:fx.c,x1:fx.c+fx.k*B,yb:fy.c,yt:fy.c+fy.k*A};
+    // the diagonal written on the drawing (D1): rising to the right → from bottom-left to top-right
+    const s=pos.D?pos.D.sv:[1,-1];rect.d1Up=s[0]*s[1]<0;
+  }
+  return {page,vp,dims:{A,B,D:best.D,check:Math.round(Math.hypot(A,B))},pos,boxes,rect};
 }
+
+// ---- drawing view: labels on every side, tap → zoom to the dimension + input window (like the QC-2 plan) ----
 let drw=null;
 async function loadDrawing(){
   const stage=document.getElementById('drw-stage'),hint=document.getElementById('drw-hint'),my=ctx;
@@ -841,16 +915,16 @@ async function loadDrawing(){
     const doc=await pdfjsLib.getDocument({data:drawingBytes[key].slice()}).promise;
     const r=await findPanelDims(doc);
     if(ctx!==my)return;
-    drw={doc,page:r.page,pos:r.pos||{},dims:r.dims};
+    drw={doc,page:r.page,pos:r.pos||{},dims:r.dims,boxes:r.boxes||[],rect:r.rect,zoom:1};
     if(r.dims){
       const d=ctx.data;
       if(!d.drawing||d.drawing_file!==ctx.info.file&&!Object.values(d.meas).some(v=>v!==null&&v!==undefined)){
         d.drawing={A:r.dims.A,B:r.dims.B,D:r.dims.D};d.drawing_file=ctx.info.file;d.drawing_rev=ctx.info.rev||'';
       }
       MEAS.forEach(m=>{const el=document.getElementById('dr-'+m.k);if(el)el.textContent=drawingOf(d,m.k)??'—';updateMeas(m.k);});
-      hint.innerHTML=`Read from the drawing: height A = <b>${r.dims.A}</b>, width B = <b>${r.dims.B}</b>, diagonal D = <b>${r.dims.D}</b> (check √(A²+B²) = ${r.dims.check}). Tap a blue box to enter the measurement.`;
+      hint.innerHTML=`Read from the drawing: height A = <b>${r.dims.A}</b>, width B = <b>${r.dims.B}</b>, diagonal D = <b>${r.dims.D}</b> (check √(A²+B²) = ${r.dims.check}). Tap a label (A1 … D2) to enter the measurement.`;
     }else{
-      hint.innerHTML='<span style="color:#c62828;font-weight:700">⚠ The panel size could not be read from this drawing.</span> Measured values can still be entered; the drawing values are missing, so A and B cannot be checked.';
+      hint.innerHTML='<span style="color:#c62828;font-weight:700">⚠ The panel size could not be read from this drawing.</span> Measured values can still be entered in the table; the drawing values are missing, so A and B cannot be checked.';
     }
     await renderDrawing();
   }catch(e){
@@ -858,40 +932,159 @@ async function loadDrawing(){
     stage.innerHTML=`<div class="drw-msg">⚠ Drawing could not be opened: ${esc(e.message)}</div>`;console.warn(e);
   }
 }
-async function renderDrawing(){
+const DRW_MAX_PX=3000*3000;   // bitmap limit (tablet memory)
+async function renderDrawing(focus){
   const wrap=document.getElementById('drw-wrap'),stage=document.getElementById('drw-stage');if(!drw||!wrap)return;
   const base=drw.page.getViewport({scale:1});
-  const scale=Math.max(0.5,(wrap.clientWidth-4)/base.width),dpr=Math.min(2,window.devicePixelRatio||1);
-  const vp=drw.page.getViewport({scale});drw.vp=vp;
-  const cv=document.createElement('canvas');cv.width=Math.round(vp.width*dpr);cv.height=Math.round(vp.height*dpr);
+  const fit=Math.max(0.3,(wrap.clientWidth-4)/base.width),scale=fit*drw.zoom;
+  let rs=scale*Math.min(2,window.devicePixelRatio||1);
+  if(base.width*base.height*rs*rs>DRW_MAX_PX)rs=Math.sqrt(DRW_MAX_PX/(base.width*base.height));
+  const vp=drw.page.getViewport({scale});drw.vp=vp;drw.scale=scale;
+  const cv=document.createElement('canvas');cv.width=Math.round(base.width*rs);cv.height=Math.round(base.height*rs);
   cv.style.width=vp.width+'px';cv.style.height=vp.height+'px';
-  await drw.page.render({canvasContext:cv.getContext('2d'),viewport:drw.page.getViewport({scale:scale*dpr})}).promise;
+  if(drw.task)try{drw.task.cancel();}catch(e){}
   stage.innerHTML='';stage.style.width=vp.width+'px';stage.style.height=vp.height+'px';stage.appendChild(cv);
   drawMarkers();
+  const zl=document.getElementById('drw-zl');if(zl)zl.textContent=Math.round(drw.zoom*100)+'%';
+  if(focus){wrap.scrollLeft=focus[0]*scale-wrap.clientWidth/2;wrap.scrollTop=focus[1]*scale-wrap.clientHeight/2;}
+  const my=drw,task=drw.page.render({canvasContext:cv.getContext('2d'),viewport:drw.page.getViewport({scale:rs})});my.task=task;
+  try{await task.promise;}catch(e){if(e&&e.name!=='RenderingCancelledException')throw e;}
+}
+// zoom buttons keep the middle of the visible part in place
+function drwZoom(f){
+  if(!drw)return;const wrap=document.getElementById('drw-wrap');
+  const c=[(wrap.scrollLeft+wrap.clientWidth/2)/drw.scale,(wrap.scrollTop+wrap.clientHeight/2)/drw.scale];
+  drw.zoom=f===0?1:Math.max(1,Math.min(6,drw.zoom*f));closePop();
+  if(f===0){wrap.scrollLeft=0;wrap.scrollTop=0;}
+  renderDrawing(f===0?null:c);
+}
+// Label positions (screen px at the current zoom). Labels never cover text of the drawing or each other.
+const LBL_KEYS=['A1','A2','B1','B2','D1','D2'];
+function labelText(d,k){const a=num(d.meas[k]);return a===null?k:`${k} · ${a}`;}
+function placeLabels(sizes){
+  const s=drw.scale,G=6,obst=drw.boxes.map(b=>({l:b.l*s-2,r:b.r*s+2,t:b.t*s-2,b:b.b*s+2,w:1})),out={};
+  // overlap with the drawing's text (weight 1) and with labels already placed (weight 1000); outside the page = not allowed
+  const cost=(cx,cy,w,h)=>{const r={l:cx-w/2,r:cx+w/2,t:cy-h/2,b:cy+h/2};
+    if(r.l<0||r.t<0||r.r>drw.vp.width||r.b>drw.vp.height)return Infinity;
+    let c=0;obst.forEach(o=>{const ox=Math.min(o.r,r.r)-Math.max(o.l,r.l),oy=Math.min(o.b,r.b)-Math.max(o.t,r.t);if(ox>0&&oy>0)c+=ox*oy*o.w;});return c;};
+  // first spot that is completely free; if there is none, the spot with the least overlap
+  const take=(k,cands)=>{const [w,h]=sizes[k];let best=null,bc=Infinity;
+    for(const c of cands){const v=cost(c[0],c[1],w,h);if(v===0){best=c;break;}if(v<bc){bc=v;best=c;}}
+    if(!best)return;out[k]={x:best[0],y:best[1]};obst.push({l:best[0]-w/2-3,r:best[0]+w/2+3,t:best[1]-h/2-3,b:best[1]+h/2+3,w:1000});};
+  const ts=[0.5,0.42,0.58,0.34,0.66,0.26,0.74,0.18,0.82,0.12,0.88];
+  const R=drw.rect;
+  if(R){
+    const x0=R.x0*s,x1=R.x1*s,yt=R.yt*s,yb=R.yb*s;
+    // sides: inside the outline first (the dimension chains are outside), then outside
+    // a narrow (or low) panel has no room for both labels inside → outside first, so the side stays clear
+    const side=(k,fn)=>{const [w,h]=sizes[k],c=[],roomy=k[0]==='A'?(x1-x0)>2*(w+3*G):(yb-yt)>2*(h+3*G);
+      (roomy?['in','out']:['out','in']).forEach(io=>ts.forEach(t=>c.push(fn(t,io,w,h))));take(k,c);};
+    side('A1',(t,io,w)=>[io==='in'?x0+G+w/2:x0-G-w/2,yt+(yb-yt)*t]);
+    side('A2',(t,io,w)=>[io==='in'?x1-G-w/2:x1+G+w/2,yt+(yb-yt)*t]);
+    side('B1',(t,io,w,h)=>[x0+(x1-x0)*t,io==='in'?yt+G+h/2:yt-G-h/2]);
+    side('B2',(t,io,w,h)=>[x0+(x1-x0)*t,io==='in'?yb-G-h/2:yb+G+h/2]);
+    // diagonals: D1 = the one on the drawing, D2 = the other one (drawn by the app)
+    const d1=R.d1Up?[[x0,yb],[x1,yt]]:[[x0,yt],[x1,yb]],d2=R.d1Up?[[x0,yt],[x1,yb]]:[[x0,yb],[x1,yt]];
+    drw.lines={D1:d1,D2:d2};
+    const diag=(k,[p,q])=>{const [w,h]=sizes[k],L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,nx=-(q[1]-p[1])/L,ny=(q[0]-p[0])/L,off=Math.hypot(w*nx,h*ny)/2+G,c=[];
+      [0.3,0.7,0.25,0.75,0.35,0.65,0.2,0.8,0.4,0.6,0.15,0.85].forEach(t=>[1,-1].forEach(sg=>c.push([p[0]+(q[0]-p[0])*t+sg*nx*off,p[1]+(q[1]-p[1])*t+sg*ny*off])));
+      take(k,c);};
+    diag('D1',d1);diag('D2',d2);
+  }else{
+    // outline not found: labels next to the drawing numbers
+    drw.lines=null;
+    const near=(k,b)=>{if(!b){return;}const [w,h]=sizes[k],x0=b.l*s,x1=b.r*s,y0=b.t*s,y1=b.b*s,cx=(x0+x1)/2,cy=(y0+y1)/2;
+      take(k,[[x1+G+w/2,cy],[x0-G-w/2,cy],[cx,y0-G-h/2],[cx,y1+G+h/2],[x1+G+w/2,y0-G-h/2],[x1+G+w/2,y1+G+h/2],[x0-G-w/2,y1+G+h/2],[x0-G-w/2,y0-G-h/2]]);};
+    [['A1','A'],['A2','A'],['B1','B'],['B2','B'],['D1','D'],['D2','D']].forEach(([k,g])=>near(k,drw.pos[g]&&drw.pos[g].box));
+  }
+  return out;
 }
 function drawMarkers(){
   const stage=document.getElementById('drw-stage');if(!drw||!drw.vp||!stage||!ctx)return;
-  stage.querySelectorAll('.dm').forEach(x=>x.remove());
-  const d=ctx.data;
-  ['A','B','D'].forEach(g=>{
-    const p=drw.pos[g];if(!p)return;
-    const pts=p.corners.map(c=>drw.vp.convertToViewportPoint(c[0],c[1]));
-    const x0=Math.min(...pts.map(q=>q[0])),x1=Math.max(...pts.map(q=>q[0])),y0=Math.min(...pts.map(q=>q[1])),y1=Math.max(...pts.map(q=>q[1]));
-    const ks=MEAS.filter(m=>m.g===g).map(m=>m.k),st=ks.map(k=>measOk(d,k));
-    const cls=st.some(x=>x===false)?'bad':st.every(x=>x===true)?'ok':'';
-    const vals=ks.map(k=>d.meas[k]).filter(v=>v!==null&&v!==undefined);
-    const el=document.createElement('div');el.className='dm '+cls+(ctx.sel===g?' sel':'');
-    el.textContent=`${g}${vals.length?': '+vals.join(' / '):''}`;
-    // box around the number on the drawing (at least finger size); the label shows the measured values
-    const cx=(x0+x1)/2,cy=(y0+y1)/2,bw=Math.max(40,x1-x0+12),bh=Math.max(26,y1-y0+8);
-    el.style.left=cx+'px';el.style.top=cy+'px';el.style.transform='translate(-50%,-50%)';el.style.minWidth=bw+'px';el.style.height=bh+'px';
-    el.title=`${g} on the drawing: ${drawingOf(d,ks[0])??'?'}`;
-    el.onclick=()=>{selDim(g);const inp=document.getElementById('in-'+ks[0]);if(inp){inp.focus();inp.scrollIntoView({block:'center',behavior:'smooth'});}};
-    stage.appendChild(el);
+  stage.querySelectorAll('.dl,.dnum,#drw-svg').forEach(x=>x.remove());
+  const d=ctx.data,s=drw.scale;
+  const els={},sizes={};
+  LBL_KEYS.forEach(k=>{
+    const ok=measOk(d,k),el=document.createElement('button');el.type='button';
+    el.className='dl'+(num(d.meas[k])!==null?(ok===false?' bad':ok===true?' ok':' done'):'')+(ctx.sel===k?' sel':'');
+    el.textContent=labelText(d,k);
+    const dv=devOf(d,k);el.title=`${k} — drawing ${drawingOf(d,k)??'?'}${dv!==null?`, measured ${d.meas[k]} (${sgn(dv)})`:''}`;
+    el.onclick=ev=>{ev.stopPropagation();openPop(k);};
+    el.style.visibility='hidden';stage.appendChild(el);sizes[k]=[el.offsetWidth,el.offsetHeight];els[k]=el;
   });
+  const at=placeLabels(sizes);
+  LBL_KEYS.forEach(k=>{const p=at[k],el=els[k];if(!p){el.remove();return;}
+    el.style.left=(p.x-sizes[k][0]/2)+'px';el.style.top=(p.y-sizes[k][1]/2)+'px';el.style.visibility='';});
+  // second diagonal (D2) drawn dashed; the selected dimension's number on the drawing is outlined
+  if(drw.lines){
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='drw-svg';
+    svg.setAttribute('width',drw.vp.width);svg.setAttribute('height',drw.vp.height);
+    const [p,q]=drw.lines.D2,ok=measOk(d,'D2'),col=ok===false?'#c62828':ok===true?'#2e7d32':'#2563eb';
+    svg.innerHTML=`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${col}" stroke-width="${Math.max(1.5,1.2*drw.zoom)}" stroke-dasharray="10 6" stroke-opacity=".75"/>`;
+    stage.insertBefore(svg,stage.children[1]||null);
+  }
+  const g=ctx.sel&&ctx.sel[0],b=g&&drw.pos[g]&&drw.pos[g].box;
+  if(b){const o=document.createElement('div');o.className='dnum';
+    o.style.cssText=`left:${b.l*s-4}px;top:${b.t*s-4}px;width:${(b.r-b.l)*s+8}px;height:${(b.b-b.t)*s+8}px`;stage.appendChild(o);}
 }
-function selDim(g){if(!ctx)return;ctx.sel=g;MEAS.forEach(m=>{const r=document.getElementById('row-'+m.k);if(r)r.classList.toggle('sel',m.g===g);});drawMarkers();}
-window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{if(isFormOpen())renderDrawing();},250);});
+// table field focused → its label is highlighted on the drawing
+function selDim(k){if(!ctx)return;ctx.sel=k;MEAS.forEach(m=>{const r=document.getElementById('row-'+m.k);if(r)r.classList.toggle('sel',m.k===k);});drawMarkers();}
+function closePop(){const p=document.getElementById('drw-pop');if(p)p.remove();}
+// Tap on a label: zoom to the dimension on the drawing (its number), then the input window (like QC-2)
+async function openPop(k){
+  closePop();if(!drw||!ctx)return;
+  selDim(k);
+  const g=k[0],b=drw.pos[g]&&drw.pos[g].box,wrap=document.getElementById('drw-wrap');
+  if(b){drw.zoom=Math.max(drw.zoom,2.5);await renderDrawing([b.cx,b.cy]);}
+  if(!ctx||ctx.sel!==k)return;
+  const d=ctx.data,m=MEAS.find(x=>x.k===k),dr=drawingOf(d,k);
+  const pop=document.createElement('div');pop.id='drw-pop';pop.className='drw-pop';
+  pop.innerHTML=`<div class="pp-t"><b>${m.l}</b> · ${m.s}</div><div class="pp-d">Drawing ${dr??'—'} <small>mm</small></div>
+    <input type="number" inputmode="numeric" id="pp-in" placeholder="measured mm" value="${d.meas[k]??''}"/>
+    <div class="pp-dev" id="pp-dev"></div>
+    <div class="pp-btns"><button class="pp-same" onclick="ppSave('same')" ${dr===null?'disabled':''}>✓ As drawing</button></div>
+    <div class="pp-btns"><button class="pp-clr" onclick="ppSave(null)">Clear</button><button class="pp-ok" onclick="ppSave()">OK</button></div>`;
+  pop.addEventListener('click',e=>e.stopPropagation());
+  document.body.appendChild(pop);
+  // beside the number on the drawing, not over it; on small screens at the bottom of the drawing box
+  // (placed again when the page or the drawing scrolls, e.g. when the tablet keyboard opens)
+  pop._place=()=>{
+    const wr=wrap.getBoundingClientRect(),W=pop.offsetWidth,H=pop.offsetHeight;
+    let left,top;
+    if(b){const s=drw.scale,nx=wr.left+b.cx*s-wrap.scrollLeft,nb=wr.top+b.b*s-wrap.scrollTop,nt=wr.top+b.t*s-wrap.scrollTop;
+      left=nx-W/2;top=nb+14;if(top+H>innerHeight-8)top=nt-H-14;
+      if(top<8){top=Math.max(8,Math.min(innerHeight-H-8,nt));left=nx+30;if(left+W>innerWidth-8)left=nx-30-W;}}   // no room above/below → beside it
+    else{left=wr.left+wr.width/2-W/2;top=wr.top+20;}
+    pop.style.left=Math.max(8,Math.min(innerWidth-W-8,left))+'px';pop.style.top=Math.max(8,Math.min(innerHeight-H-8,top))+'px';
+  };
+  pop._place();
+  const inp=pop.querySelector('#pp-in');
+  const upd=()=>{const a=num(inp.value),el=pop.querySelector('#pp-dev');
+    if(a===null){el.textContent='';return;}
+    if(g==='D'){const o=num(d.meas[k==='D1'?'D2':'D1']);
+      if(o===null){el.textContent=dr!==null?`vs drawing ${sgn(Math.round((a-dr)*10)/10)} mm · enter the other diagonal too`:'';el.style.color='#666';return;}
+      const df=Math.round(Math.abs(a-o)*10)/10;el.textContent=`|D1 − D2| = ${df} mm`;el.style.color=df<=TOL_D?'#1f6b2a':'#c62828';return;}
+    if(dr===null){el.textContent='';return;}
+    const dv=Math.round((a-dr)*10)/10;el.textContent=`Deviation ${sgn(dv)} mm`;el.style.color=Math.abs(dv)<=TOL_AB?'#1f6b2a':'#c62828';};
+  inp.addEventListener('input',upd);inp.addEventListener('keydown',ev=>{if(ev.key==='Enter')ppSave();if(ev.key==='Escape')closePop();});
+  upd();setTimeout(()=>inp.focus(),50);
+  pop._k=k;
+}
+function ppSave(mode){
+  const pop=document.getElementById('drw-pop');if(!pop||!ctx)return;
+  const k=pop._k,dr=drawingOf(ctx.data,k);
+  const v=mode===null?null:mode==='same'?dr:num(pop.querySelector('#pp-in').value);
+  ctx.data.meas[k]=v;
+  const inp=document.getElementById('in-'+k);if(inp)inp.value=v??'';
+  formDirty=true;closePop();updateMeas(k);if(k[0]==='D')updateMeas(k==='D1'?'D2':'D1');
+}
+document.addEventListener('click',e=>{if(document.getElementById('drw-pop')&&!e.target.closest('.drw-pop,.dl'))closePop();});
+document.addEventListener('scroll',()=>{const p=document.getElementById('drw-pop');if(p&&p._place)p._place();},{passive:true,capture:true});
+// only a change of width redraws (the tablet keyboard changes just the height — the input window must stay open)
+let drwLastW=innerWidth;
+window.addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(()=>{
+  if(innerWidth===drwLastW){const p=document.getElementById('drw-pop');if(p&&p._place)p._place();return;}
+  drwLastW=innerWidth;if(isFormOpen()){closePop();renderDrawing();}},250);});
 
 // ========== PHOTOS (by stage) ==========
 let photoSession=0,photoStage='frame';
