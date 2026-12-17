@@ -769,7 +769,7 @@ function renderPanel(){
         </tbody></table>
         <div class="hint">✓ = measured exactly as in the drawing. A, B, D: ±${TOL_AB} mm against the drawing · D1 and D2 may differ by ≤ ${TOL_D} mm.</div>
         <div class="form-grid" style="margin-top:14px">
-          <div class="form-group"><label>Production station</label><select id="f-station" onchange="ctx.data.station=this.value;formDirty=true">
+          <div class="form-group"><label>Production station <span style="color:#c62828">*</span></label><select id="f-station" onchange="ctx.data.station=this.value;formDirty=true;this.style.borderColor='';this.style.background=''">
             <option value="">—</option>${STATIONS.map(s=>`<option ${d.station===s?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
           <div class="form-group"><label>Worker (name)</label><input id="f-worker" list="worker-list" value="${esc(d.worker)}" oninput="ctx.data.worker=this.value"/>
             <datalist id="worker-list">${workerNames().map(n=>`<option value="${esc(n)}">`).join('')}</datalist></div>
@@ -1199,6 +1199,8 @@ async function savePanel(){
   if(!msConnected){alert('Connect OneDrive first.');return false;}
   for(let i=0;photoUploadsInFlight&&i<120;i++){setStatus('Waiting for photo upload...');await new Promise(r=>setTimeout(r,500));}
   const data=collectForm();
+  if(!data.station){const s=document.getElementById('f-station');s.style.borderColor='#c62828';s.style.background='#fdecea';
+    alert('Please choose the production station.');s.focus();return false;}
   if(!data.worker){alert('Please enter the worker name.');document.getElementById('f-worker').focus();return false;}
   try{localStorage.setItem('qc1_worker',data.worker);if(data.station)localStorage.setItem('qc1_station',data.station);
     const ws=workerNames();if(!ws.includes(data.worker)){ws.unshift(data.worker);localStorage.setItem('qc1_workers',JSON.stringify(ws.slice(0,30)));}}catch(e){}
