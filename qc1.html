@@ -677,10 +677,13 @@ async function forceRefresh(){try{localStorage.removeItem(cacheKey());}catch(e){
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&msConnected&&!isFormOpen()&&Date.now()-lastSync>120000)loadProject();});
 
 // ========== PROJECT ==========
+// QC-1 starts with GER Oldenburg only (Mārtiņš, 2026-12-17). Add codes here to show more projects; PROJECTS stays shared.
+const QC1_PROJECTS=['GER_OLB'];
 function fillProjectSelect(){
   const s=document.getElementById('project-sel');
-  s.innerHTML=Object.entries(PROJECTS).map(([k,p])=>`<option value="${k}">${esc(p.label)}</option>`).join('');
-  try{const last=localStorage.getItem('qc1_last_project');if(last&&PROJECTS[last])currentProject=last;}catch(e){}
+  s.innerHTML=QC1_PROJECTS.filter(k=>PROJECTS[k]).map(k=>`<option value="${k}">${esc(PROJECTS[k].label)}</option>`).join('');
+  try{const last=localStorage.getItem('qc1_last_project');if(last&&QC1_PROJECTS.includes(last)&&PROJECTS[last])currentProject=last;}catch(e){}
+  if(!QC1_PROJECTS.includes(currentProject))currentProject=QC1_PROJECTS[0];
   s.value=currentProject;
 }
 function onProjectChange(){
