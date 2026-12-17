@@ -414,6 +414,7 @@ const PROJECTS={
 // Each measured panel is saved as its own file:  {module} Panels QC-1/{PANEL}_QC-1.json
 const SUBFOLDER=' Panels QC-1';
 const TOL_AB=3;        // A (height) and B (width) against the drawing, mm
+const TOL_DDR=3;       // D1 and D2 each against the drawing, mm (added 2026-12-17)
 const TOL_D=3;         // |D1 - D2|, mm
 const STATIONS=['Floor table','Ceiling table','Wall table 6 m','Wall table 9 m'];
 const QC_PEOPLE={Master:'Edgars Ļahovskis',QC:'Mārtiņš Danilevičs'};
@@ -457,7 +458,9 @@ function drawingOf(d,k){const dr=d.drawing;if(!dr)return null;return k[0]==='A'?
 function devOf(d,k){const a=num(d.meas[k]),r=drawingOf(d,k);if(a===null||r===null)return null;return Math.round((a-r)*10)/10;}
 function measOk(d,k){
   const a=num(d.meas[k]);if(a===null)return null;
-  if(k[0]==='D'){const o=num(d.meas[k==='D1'?'D2':'D1']);return o===null?null:Math.abs(a-o)<=TOL_D;}
+  // diagonal: ±TOL_DDR against the drawing AND |D1 − D2| ≤ TOL_D (pair check waits for the other diagonal)
+  if(k[0]==='D'){const v=devOf(d,k);if(v!==null&&Math.abs(v)>TOL_DDR)return false;
+    const o=num(d.meas[k==='D1'?'D2':'D1']);return o===null?null:Math.abs(a-o)<=TOL_D;}
   const v=devOf(d,k);return v===null?null:Math.abs(v)<=TOL_AB;
 }
 function computeResult(d){
@@ -722,7 +725,7 @@ function renderModule(){
   const order={wall:0,floor:1,ceiling:2};
   const sorted=ps.slice().sort((a,b)=>(order[a.kind]-order[b.kind])||a.panel.localeCompare(b.panel));
   c.innerHTML=`<div class="form-card"><h3>📐 ${esc(mod)} — panels QC-1 <span style="font-weight:400;color:#666;font-size:12px">${esc(modInfoText(proj(),mod))}</span></h3>
-    <div style="font-size:13px;color:#555;margin-bottom:10px"><b>${s.ok}/${s.n}</b> approved · tolerances A, B ±${TOL_AB} mm against the drawing, |D1 − D2| ≤ ${TOL_D} mm</div>
+    <div style="font-size:13px;color:#555;margin-bottom:10px"><b>${s.ok}/${s.n}</b> approved · tolerances A, B, D ±${TOL_AB} mm against the drawing, |D1 − D2| ≤ ${TOL_D} mm</div>
     <div class="pan-list">${sorted.map(p=>{const f=e.files[p.panel],d=f&&f.data,r=d&&d.result||'';
       const dr=d&&d.drawing;
       return `<div class="pan-card ${resCls(r)}" onclick="openPanel('${esc(p.panel)}')"><div class="pc-t"><span>${esc(p.panel)}</span><span class="res-chip ${resCls(r)}">${esc(r||'Not measured')}</span></div>
@@ -764,7 +767,7 @@ function renderPanel(){
           <td><button class="ok-btn" title="Same as the drawing" onclick="sameAsDrawing('${m.k}')">✓</button></td>
           <td><span class="dv" id="dv-${m.k}"></span></td></tr>`).join('')}
         </tbody></table>
-        <div class="hint">✓ = measured exactly as in the drawing. A, B: ±${TOL_AB} mm against the drawing · D1 and D2 may differ by ≤ ${TOL_D} mm.</div>
+        <div class="hint">✓ = measured exactly as in the drawing. A, B, D: ±${TOL_AB} mm against the drawing · D1 and D2 may differ by ≤ ${TOL_D} mm.</div>
         <div class="form-grid" style="margin-top:14px">
           <div class="form-group"><label>Production station</label><select id="f-station" onchange="ctx.data.station=this.value;formDirty=true">
             <option value="">—</option>${STATIONS.map(s=>`<option ${d.station===s?'selected':''}>${esc(s)}</option>`).join('')}</select></div>
@@ -802,7 +805,8 @@ function sameAsDrawing(k){
 function updateMeas(k){
   const d=ctx.data,el=document.getElementById('dv-'+k);if(!el)return;
   const ok=measOk(d,k),v=devOf(d,k);
-  if(k[0]==='D'){const a=num(d.meas.D1),b=num(d.meas.D2);el.textContent=(a!==null&&b!==null)?`|D1−D2| ${Math.abs(a-b)}`:(v!==null?sgn(v):'');}
+  if(k[0]==='D'){const a=num(d.meas.D1),b=num(d.meas.D2);
+    el.innerHTML=(v!==null?esc(sgn(v)):'')+((a!==null&&b!==null)?`<br><span style="font-size:10px;white-space:nowrap">|D1−D2|${Math.round(Math.abs(a-b)*10)/10}</span>`:'');}
   else el.textContent=v===null?'':sgn(v);
   el.className='dv '+(ok===true?'ok':ok===false?'bad':'');
   d.result=computeResult(d);
@@ -1061,9 +1065,10 @@ async function openPop(k){
   const inp=pop.querySelector('#pp-in');
   const upd=()=>{const a=num(inp.value),el=pop.querySelector('#pp-dev');
     if(a===null){el.textContent='';return;}
-    if(g==='D'){const o=num(d.meas[k==='D1'?'D2':'D1']);
-      if(o===null){el.textContent=dr!==null?`vs drawing ${sgn(Math.round((a-dr)*10)/10)} mm · enter the other diagonal too`:'';el.style.color='#666';return;}
-      const df=Math.round(Math.abs(a-o)*10)/10;el.textContent=`|D1 − D2| = ${df} mm`;el.style.color=df<=TOL_D?'#1f6b2a':'#c62828';return;}
+    if(g==='D'){const o=num(d.meas[k==='D1'?'D2':'D1']),parts=[];let bad=false;
+      if(dr!==null){const dv=Math.round((a-dr)*10)/10;parts.push(`Deviation ${sgn(dv)} mm`);if(Math.abs(dv)>TOL_DDR)bad=true;}
+      if(o!==null){const df=Math.round(Math.abs(a-o)*10)/10;parts.push(`|D1 − D2| = ${df} mm`);if(df>TOL_D)bad=true;}
+      el.textContent=parts.join(' · ');el.style.color=bad?'#c62828':'#1f6b2a';return;}
     if(dr===null){el.textContent='';return;}
     const dv=Math.round((a-dr)*10)/10;el.textContent=`Deviation ${sgn(dv)} mm`;el.style.color=Math.abs(dv)<=TOL_AB?'#1f6b2a':'#c62828';};
   inp.addEventListener('input',upd);inp.addEventListener('keydown',ev=>{if(ev.key==='Enter')ppSave();if(ev.key==='Escape')closePop();});
@@ -1077,6 +1082,7 @@ function ppSave(mode){
   ctx.data.meas[k]=v;
   const inp=document.getElementById('in-'+k);if(inp)inp.value=v??'';
   formDirty=true;closePop();updateMeas(k);if(k[0]==='D')updateMeas(k==='D1'?'D2':'D1');
+  ctx.sel=null;drwZoom(0);   // back to the whole drawing after each entry
 }
 document.addEventListener('click',e=>{if(document.getElementById('drw-pop')&&!e.target.closest('.drw-pop,.dl'))closePop();});
 document.addEventListener('scroll',()=>{const p=document.getElementById('drw-pop');if(p&&p._place)p._place();},{passive:true,capture:true});
@@ -1238,7 +1244,7 @@ function protocolHtml(mod){
     <div class="sub">Project: <b>${esc(proj().label)}</b> · Module: <b>${esc(mod)}</b> ${esc(modInfoText(proj(),mod))} · ${s?s.ok+'/'+s.n:''} panels approved</div></div></div>
     <table><thead><tr><th rowspan="2">Panel</th><th rowspan="2">Type</th><th colspan="3">Height A, mm</th><th colspan="3">Width B, mm</th><th colspan="3">Diagonal D, mm</th><th rowspan="2">Worker · station · date</th><th rowspan="2">Master / QC check</th><th rowspan="2">Result</th></tr>
     <tr><th>Drawing</th><th>A1</th><th>A2</th><th>Drawing</th><th>B1</th><th>B2</th><th>Drawing</th><th>D1</th><th>D2</th></tr></thead><tbody>${rows}</tbody></table>
-    <div class="foot">Tolerances: A and B ±${TOL_AB} mm against the drawing; |D1 − D2| ≤ ${TOL_D} mm. Out-of-tolerance values in red. Photos of each production stage are stored with the panel in OneDrive.</div>
+    <div class="foot">Tolerances: A, B and D ±${TOL_AB} mm against the drawing; |D1 − D2| ≤ ${TOL_D} mm. Out-of-tolerance values in red. Photos of each production stage are stored with the panel in OneDrive.</div>
     </body></html>`;
 }
 async function saveModuleProtocol(mod){
