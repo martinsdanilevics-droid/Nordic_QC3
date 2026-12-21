@@ -666,6 +666,7 @@ async function loadProject(){
     if(pk!==currentProject){loading=false;loadProject();return;}
     // keep modules the user is editing right now
     if(ctx&&ctx.project===pk&&formDirty&&old[ctx.mod])fresh[ctx.mod]=old[ctx.mod];
+    opqFix(fresh);   // JSON saved before its photos were uploaded: use the real ids
     modData[pk]=fresh;saveCache();lastSync=Date.now();
     setStatus(failed?`Loaded — ${failed} module(s) could not be read`:'Loaded ✓');
     renderOverview();
@@ -907,6 +908,7 @@ async function showFileLocation(){
 // ========== SAVE ==========
 async function writeModuleJson(mod,data,entry){
   const folder=await moduleFolder(mod);
+  opqFix(data);   // photos uploaded meanwhile: real OneDrive ids instead of "pending:"
   const body=JSON.stringify(data,null,2);
   const token=await ensureToken();
   let res;
@@ -998,7 +1000,8 @@ let photoSession=0;
 function renderPhotos(){
   const g=document.getElementById('photo-grid');if(!g)return;
   const ph=ctx.data.photos||[];
-  g.innerHTML=ph.map((p,i)=>`<div class="photo-thumb" onclick="openPhoto('${p.id||''}',${i})">${p.id?`<img data-pid="${p.id}" alt=""/>`:`<img src="${p.preview||''}" alt=""/><div class="up">${p.failed?'Upload failed':'Uploading...'}</div>`}
+  g.innerHTML=ph.map((p,i)=>`<div class="photo-thumb" onclick="openPhoto('${p.id||''}',${i})">${p.id?`<img data-pid="${p.id}" alt=""/>`:`<img src="${p.preview||''}" alt=""/><div class="up">${p.failed?'Upload failed':'Saving...'}</div>`}
+      ${opqIsPending(p.id)?'<div class="up" style="inset:auto 0 0 0;background:rgba(255,241,214,.92);color:#7a4b00;font-size:10px;padding:1px">⏳ on tablet</div>':''}
       ${p.id?`<button class="rm" onclick="event.stopPropagation();removePhoto(${i})">✕</button>`:''}</div>`).join('')
     +`<div class="photo-add" onclick="openPhotoModal()">📷<span>Add photos</span></div>`;
   g.querySelectorAll('img[data-pid]').forEach(img=>loadThumb(img,img.dataset.pid));
@@ -1006,6 +1009,7 @@ function renderPhotos(){
 const thumbCache={};
 async function loadThumb(img,id){
   try{
+    if(opqIsPending(id)){const u=await opqUrl(id);if(u)img.src=u;return;}   // still only on the tablet
     if(!thumbCache[id]){
       const token=await ensureToken();
       const r=await fetch(`${GRAPH_BASE}/me/drive/items/${id}/thumbnails/0/medium/content`,{headers:{Authorization:`Bearer ${token}`}});
@@ -1017,6 +1021,7 @@ async function loadThumb(img,id){
 async function openPhoto(id){
   if(!id)return;const lb=document.getElementById('lightbox'),im=document.getElementById('lightbox-img');
   im.src=thumbCache[id]||'';lb.classList.add('open');
+  if(opqIsPending(id)){im.src=(await opqUrl(id))||'';return;}
   try{const b=await graphBytes(id);im.src=URL.createObjectURL(new Blob([b],{type:'image/jpeg'}));}catch(e){}
 }
 function showPhotoModal(){
@@ -1050,23 +1055,24 @@ async function onPhotoFiles(e){
     d.photos=d.photos||[];d.photos.push(ph);renderPhotos();
     photoUploadsInFlight++;
     try{
-      const blob=await shrinkImage(f);
-      const folder=await moduleFolder(mod);
-      let it=null;
-      for(let a=0;a<3&&!it;a++){try{it=await graphUpload(folder.id,`${slug(mod)}_photo_${Date.now()}.jpg`,blob,'image/jpeg','rename');}catch(err){if(a===2)throw err;await new Promise(r=>setTimeout(r,1500));}}
-      ph.id=it.id;ph.name=it.name;delete ph.preview;
+      // stored on the tablet first (OFFLINE PHOTOS); it goes to {module} Dimensions QC-2 when there is internet
+      const dir=`Nordic_QC3/${proj().folder}/${modFolderPath(proj(),mod)}/${mod}${SUBFOLDER}`;
+      const q=await opqAdd(f,{app:'QC-2',project:currentProject,module:mod,label:'module photo',folder:dir,jsonDir:dir,base:`${slug(mod)}_photo`});
+      URL.revokeObjectURL(ph.preview);
+      ph.id=q.id;ph.name=q.name;delete ph.preview;
       d.photos_taken=true;const cb=document.getElementById('f-pics');if(cb)cb.checked=true;
       formDirty=true;
-    }catch(err){ph.failed=true;setStatus('⚠ Photo not uploaded: '+err.message);d.photos=d.photos.filter(x=>x!==ph);alert('Photo was NOT uploaded: '+err.message);}
+    }catch(err){ph.failed=true;setStatus('⚠ Photo not stored: '+err.message);d.photos=d.photos.filter(x=>x!==ph);alert('Photo was NOT stored on the tablet: '+err.message);}
     finally{photoUploadsInFlight--;}
     if(ctx&&ctx.mod===mod)renderPhotos();
   }
-  // Keep photo links even if the user forgets to press Save
-  if(ctx&&ctx.mod===mod&&!photoUploadsInFlight){try{collectForm();ctx.entry=await writeModuleJson(mod,ctx.data,ctx.entry);formDirty=false;setStatus('Photo saved ✓');}catch(err){formDirty=true;}}
+  // Keep photo links even if the user forgets to press Save (without internet this waits for the Save button)
+  if(ctx&&ctx.mod===mod&&!photoUploadsInFlight&&navigator.onLine!==false){try{collectForm();ctx.entry=await writeModuleJson(mod,ctx.data,ctx.entry);formDirty=false;setStatus('Photo saved ✓');}catch(err){formDirty=true;}}
 }
 async function removePhoto(i){
   if(!confirm('Remove this photo?'))return;
   const p=ctx.data.photos[i];ctx.data.photos.splice(i,1);formDirty=true;renderPhotos();
+  if(p&&opqIsPending(p.id)){opqDiscard(p.id);return;}   // not uploaded yet → kept in the VECS folder
   if(p&&p.id)try{await graphRequest(`/me/drive/items/${p.id}`,{method:'DELETE'});}catch(e){}
 }
 document.getElementById('camera-input').addEventListener('change',onPhotoFiles);
@@ -2000,6 +2006,7 @@ async function qc2OverviewPdf(){
 }
 // ========== QC-2 PROTOCOL ==========
 async function photoDataUrl(id){
+  if(opqIsPending(id))return opqDataUrl(id);   // not uploaded yet: the tablet's copy
   try{const token=await ensureToken();const r=await fetch(`${GRAPH_BASE}/me/drive/items/${id}/thumbnails/0/large/content`,{headers:{Authorization:`Bearer ${token}`}});
     if(!r.ok)return null;const b=await r.blob();return await new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.readAsDataURL(b);});}catch(e){return null;}
 }
@@ -2116,6 +2123,261 @@ async function bulkUpload(rows){
   renderOverview();
 }
 
+// ========== OFFLINE PHOTOS (same code in QC-3, HVAC, QC-2, QC-1 and Plumbing apps) ==========
+// Every new photo is first stored on the tablet (IndexedDB "nh_offline_photos" — one store for all apps of this site),
+// shown at once from there, and sent to OneDrive one by one when there is internet (on start, "online", when the page
+// is shown again, every 45 s while photos wait). Until then the photo's place in the data holds "pending:<id>".
+// After a confirmed upload (OneDrive returned the file id) that is replaced by the real id: in the open app
+// (window.opqOnResolved), in other open apps (BroadcastChannel) and in the *.json files already saved in the photo's
+// data folder (jsonDir). The local copy is removed only after the upload is confirmed and two scans (≥ 60 s apart)
+// found no saved JSON still pointing to "pending:<id>". The file name is fixed when the photo is taken and the upload
+// uses conflictBehavior=fail: if the file is already there (the answer was lost), its id is taken → no duplicates.
+// Apps provide: ensureToken(), GRAPH_BASE; optional window.opqOnResolved(map,files) and handleConnect(); they call opqStart(account).
+// account = which sign-in uploads the photo: 'hvac' (HVAC, QC-2, QC-1, Plumbing share it) or 'qc3' (QC-3 has its own) —
+// an app sends only photos of its own sign-in, so a photo never goes to the OneDrive of another account.
+const OPQ_DB='nh_offline_photos',OPQ_PREFIX='pending:',OPQ_MAX_PX=1600,OPQ_QUALITY=0.85,OPQ_TICK=45000,OPQ_KEEP_MS=60000,OPQ_RESOLVED_DAYS=60;
+let opqAcctId='hvac',opqDbP=null,opqBusy=false,opqTimer=null,opqResolved={},opqUrls={},opqPathIds={},opqShownN=0,opqDoneTimer=null;
+let opqState={n:0,err:0,login:false,offline:false,sending:0};
+const opqChan=('BroadcastChannel' in window)?new BroadcastChannel('nh_offline_photos'):null;
+function opqIsPending(id){return typeof id==='string'&&id.startsWith(OPQ_PREFIX);}
+function opqOpen(){
+  if(!opqDbP)opqDbP=new Promise((res,rej)=>{
+    const r=indexedDB.open(OPQ_DB,1);
+    r.onupgradeneeded=()=>{const db=r.result;
+      if(!db.objectStoreNames.contains('photos'))db.createObjectStore('photos',{keyPath:'id'});
+      if(!db.objectStoreNames.contains('resolved'))db.createObjectStore('resolved',{keyPath:'token'});};
+    r.onsuccess=()=>res(r.result);r.onerror=()=>{opqDbP=null;rej(r.error);};
+  });
+  return opqDbP;
+}
+async function opqTx(store,mode,fn){
+  const db=await opqOpen();
+  return new Promise((res,rej)=>{const t=db.transaction(store,mode),s=t.objectStore(store);let out;const r=fn(s);
+    if(r)r.onsuccess=()=>{out=r.result;};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('IndexedDB aborted'));});
+}
+const opqGet=id=>opqTx('photos','readonly',s=>s.get(id));
+const opqPut=rec=>opqTx('photos','readwrite',s=>s.put(rec));
+const opqDel=id=>opqTx('photos','readwrite',s=>s.delete(id));
+const opqAllAny=()=>opqTx('photos','readonly',s=>s.getAll());
+const opqAll=async()=>((await opqAllAny())||[]).filter(r=>(r.acct||'hvac')===opqAcctId);   // only this sign-in's photos
+async function opqLoadResolved(){
+  try{const all=await opqTx('resolved','readonly',s=>s.getAll())||[],old=Date.now()-OPQ_RESOLVED_DAYS*864e5;
+    for(const r of all){if(r.at<old){opqTx('resolved','readwrite',s=>s.delete(r.token)).catch(()=>{});continue;}opqResolved[r.token]={id:r.driveId,webUrl:r.webUrl||'',name:r.name||''};}
+  }catch(e){}
+}
+// Replace every "pending:<id>" that is already uploaded (and given tokens) inside an object, in place. Returns the count.
+function opqDeepReplace(o,map){
+  let n=0;
+  const walk=x=>{
+    if(Array.isArray(x)){for(let i=0;i<x.length;i++){const v=x[i];if(opqIsPending(v)&&map[v]){x[i]=map[v].id;n++;}else if(v&&typeof v==='object')walk(v);}return;}
+    if(!x||typeof x!=='object')return;
+    if(opqIsPending(x.id)&&map[x.id]){const m=map[x.id];x.id=m.id;if(m.webUrl&&!x.webUrl)x.webUrl=m.webUrl;if(m.name)x.name=m.name;delete x.pending;n++;}
+    for(const k of Object.keys(x)){const v=x[k];if(opqIsPending(v)&&map[v]){x[k]=map[v].id;n++;}else if(v&&typeof v==='object')walk(v);}
+  };
+  walk(o);return n;
+}
+// Apps call this on their data before saving and after loading: known uploads replace their "pending:" ids
+function opqFix(o){return Object.keys(opqResolved).length?opqDeepReplace(o,opqResolved):0;}
+function opqShrink(file){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{try{const s=Math.min(1,OPQ_MAX_PX/Math.max(img.naturalWidth,img.naturalHeight));
+      const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      c.toBlob(b=>b?res(b):rej(new Error('JPEG failed')),'image/jpeg',OPQ_QUALITY);}catch(e){URL.revokeObjectURL(url);rej(e);}};
+    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Not an image'));};
+    img.src=url;
+  });
+}
+// Store a new photo. o = {app, project, module, label, folder: OneDrive path from the drive root (e.g. "Nordic_QC3/…/Photos"),
+// jsonDir: OneDrive path of the folder whose *.json may hold the reference, base: file name without ending, shrunk: true if already ≤1600 px}.
+// Returns {id:"pending:…", name, url (local picture for the screen)}. Throws only if the tablet cannot store it.
+async function opqAdd(file,o){
+  const blob=o.shrunk?file:await opqShrink(file).catch(()=>file);   // a picture the browser cannot open is kept as it is
+  const key=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const id=OPQ_PREFIX+key,name=`${o.base}_${Date.now()}_${key.slice(-5)}.jpg`;
+  await opqPut({id,acct:opqAcctId,app:o.app||'',project:o.project||'',module:o.module||'',label:o.label||'',folder:o.folder,jsonDir:o.jsonDir||'',
+    name,blob,created:new Date().toISOString(),status:'waiting',tries:0,error:'',driveId:null,webUrl:'',uploadedAt:0,scans:0,lastScan:0,discarded:false});
+  opqUrls[id]=URL.createObjectURL(blob);
+  opqPersist();opqKick(300);opqRefresh();
+  return {id,name,url:opqUrls[id]};
+}
+async function opqUrl(id){
+  if(!opqIsPending(id))return null;if(opqUrls[id])return opqUrls[id];
+  try{const r=await opqGet(id);if(r&&r.blob){opqUrls[id]=URL.createObjectURL(r.blob);return opqUrls[id];}}catch(e){}
+  return null;
+}
+async function opqBlob(id){try{const r=await opqGet(id);return r&&r.blob||null;}catch(e){return null;}}
+async function opqDataUrl(id){const b=await opqBlob(id);if(!b)return null;return new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>res(null);fr.readAsDataURL(b);});}
+// The user removed a photo that is still waiting: it is not deleted — it goes to the VECS folder next to the target.
+async function opqDiscard(id){
+  try{const r=await opqGet(id);if(!r)return;r.discarded=true;r.jsonDir='';await opqPut(r);opqKick(500);opqRefresh();}catch(e){console.warn('offline photos',e);}
+}
+function opqPersist(){try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{});}catch(e){}}
+function opqIsNet(e){return e instanceof TypeError||/failed to fetch|networkerror|load failed|network/i.test(String(e&&e.message));}
+function opqIsAuth(e){return /invalid_grant|AADSTS|no refresh token|interaction_required|login_required/i.test(String(e&&e.message));}
+async function opqFetch(url,opts={},retry=0){
+  const token=await ensureToken();
+  const r=await fetch(url,{...opts,headers:{...(opts.headers||{}),Authorization:'Bearer '+token}});
+  if((r.status===429||r.status===503)&&retry<3){const ra=parseInt(r.headers.get('Retry-After')||'',10);await new Promise(x=>setTimeout(x,Math.min(60,ra>0?ra:5*2**retry)*1000));return opqFetch(url,opts,retry+1);}
+  return r;
+}
+function opqEnc(p){return p.split('/').map(encodeURIComponent).join('/');}
+async function opqEnsurePath(path){   // folder id for a path from the drive root; missing folders are created
+  if(opqPathIds[path])return opqPathIds[path];
+  const g=await opqFetch(`${GRAPH_BASE}/me/drive/root:/${opqEnc(path)}?$select=id,folder`);
+  if(g.ok){const it=await g.json();return opqPathIds[path]=it.id;}
+  if(g.status!==404)throw new Error('folder '+g.status);
+  const i=path.lastIndexOf('/'),name=path.slice(i+1);
+  const parentId=i<0?'root':await opqEnsurePath(path.slice(0,i));
+  const c=await opqFetch(`${GRAPH_BASE}/me/drive/items/${parentId}/children`,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name,folder:{},'@microsoft.graph.conflictBehavior':'fail'})});
+  if(c.ok)return opqPathIds[path]=(await c.json()).id;
+  if(c.status===409){opqPathIds[path]=null;return opqEnsurePath(path);}   // made meanwhile by someone else
+  throw new Error('folder create '+c.status);
+}
+async function opqUpload(r){
+  const folderId=await opqEnsurePath(r.discarded?r.folder+'/VECS':r.folder);
+  const res=await opqFetch(`${GRAPH_BASE}/me/drive/items/${folderId}:/${encodeURIComponent(r.name)}:/content?@microsoft.graph.conflictBehavior=fail`,
+    {method:'PUT',headers:{'Content-Type':'image/jpeg'},body:r.blob});
+  let it;
+  if(res.status===409){   // already on OneDrive: an earlier try got through but its answer was lost → take that file
+    const g=await opqFetch(`${GRAPH_BASE}/me/drive/items/${folderId}:/${encodeURIComponent(r.name)}?$select=id,name,webUrl,size`);
+    if(!g.ok)throw new Error('check '+g.status);it=await g.json();
+  }else{if(!res.ok)throw new Error('upload '+res.status);it=await res.json();}
+  if(!it||!it.id)throw new Error('OneDrive returned no file id');
+  r.driveId=it.id;r.webUrl=it.webUrl||'';r.name=it.name||r.name;r.uploadedAt=Date.now();r.status='uploaded';r.error='';
+  await opqPut(r);
+  if(r.discarded)return;
+  opqResolved[r.id]={id:it.id,webUrl:r.webUrl,name:r.name};
+  await opqTx('resolved','readwrite',s=>s.put({token:r.id,driveId:it.id,webUrl:r.webUrl,name:r.name,at:Date.now()})).catch(()=>{});
+  opqNotify([r.id],[]);
+}
+function opqNotify(tokens,files){
+  const map={};tokens.forEach(t=>{if(opqResolved[t])map[t]=opqResolved[t];});
+  try{if(typeof window.opqOnResolved==='function')window.opqOnResolved(map,files);}catch(e){console.warn('offline photos: app update',e);}
+  try{opqChan&&opqChan.postMessage({map,files});}catch(e){}
+}
+if(opqChan)opqChan.onmessage=e=>{const d=e.data||{};Object.assign(opqResolved,d.map||{});
+  try{if(typeof window.opqOnResolved==='function')window.opqOnResolved(d.map||{},d.files||[]);}catch(err){}opqRefresh();};
+// Saved JSON files in one folder that still hold "pending:<id>" of uploaded photos get the real ids (If-Match: never over a newer save)
+async function opqScanDir(dir,recs){
+  const l=await opqFetch(`${GRAPH_BASE}/me/drive/root:/${opqEnc(dir)}:/children?$select=id,name,eTag,file&$top=999`);
+  if(l.status===404)return [];if(!l.ok)throw new Error('list '+l.status);
+  const files=((await l.json()).value||[]).filter(f=>f.file&&/\.json$/i.test(f.name)),out=[];
+  for(const f of files){
+    const g=await opqFetch(`${GRAPH_BASE}/me/drive/items/${f.id}/content`);if(!g.ok)continue;
+    let txt=await g.text(),hit=false;
+    for(const r of recs)if(txt.includes(r.id)){txt=txt.split(r.id).join(r.driveId);hit=true;}
+    if(!hit)continue;
+    const p=await opqFetch(`${GRAPH_BASE}/me/drive/items/${f.id}/content`,{method:'PUT',headers:{'Content-Type':'application/json','If-Match':f.eTag},body:txt});
+    if(p.status===412)throw new Error('JSON changed meanwhile — next try');
+    if(!p.ok)throw new Error('JSON update '+p.status);
+    const it=await p.json();out.push({id:it.id,eTag:it.eTag,name:f.name,dir});
+  }
+  return out;
+}
+async function opqProcess(){
+  if(opqBusy)return;opqBusy=true;clearTimeout(opqTimer);
+  let left=0;
+  try{
+    await opqLoadResolved();
+    const recs=(await opqAll()||[]).sort((a,b)=>a.created<b.created?-1:1);
+    opqState.login=false;opqState.offline=false;
+    if(recs.length){
+      let ok=true;
+      try{await ensureToken();}catch(e){ok=false;if(opqIsAuth(e))opqState.login=true;else opqState.offline=true;}
+      if(ok){
+        const waiting=recs.filter(r=>!r.driveId);
+        for(let i=0;i<waiting.length;i++){const r=waiting[i];
+          opqState.sending=i+1;opqRender(waiting.length);
+          try{await opqUpload(r);}
+          catch(e){if(opqIsNet(e)){opqState.offline=true;break;}if(opqIsAuth(e)){opqState.login=true;break;}
+            r.tries++;r.status='error';r.error=String(e.message||e).slice(0,200);await opqPut(r).catch(()=>{});}
+        }
+        opqState.sending=0;
+        // finish uploaded photos: move removed ones to VECS, fix saved JSON, then free the tablet's copy
+        if(!opqState.offline&&!opqState.login){
+          const up=(await opqAll()||[]).filter(r=>r.driveId);
+          const ready=up.filter(r=>!r.discarded&&r.jsonDir&&(!r.lastScan||Date.now()-r.lastScan>=OPQ_KEEP_MS));
+          const dirs={};ready.forEach(r=>(dirs[r.jsonDir]=dirs[r.jsonDir]||[]).push(r));
+          for(const dir of Object.keys(dirs)){
+            try{const files=await opqScanDir(dir,dirs[dir]);
+              if(files.length)opqNotify(dirs[dir].map(r=>r.id),files);
+              for(const r of dirs[dir]){r.scans++;r.lastScan=Date.now();r.error='';
+                if(r.scans>=2&&!files.length)await opqDel(r.id);else await opqPut(r);}
+            }catch(e){if(opqIsNet(e)){opqState.offline=true;break;}console.warn('offline photos: JSON scan',dir,e);}
+          }
+          for(const r of up.filter(r=>r.discarded||!r.jsonDir))await opqDel(r.id);
+        }
+      }
+    }
+  }catch(e){console.warn('offline photos',e);}
+  finally{
+    opqBusy=false;opqState.sending=0;
+    try{left=(await opqAll()||[]).length;}catch(e){}
+    await opqRefresh();
+    if(left)opqKick(OPQ_TICK);
+  }
+}
+function opqKick(ms=0){clearTimeout(opqTimer);opqTimer=setTimeout(opqProcess,ms);}
+// ---- counter (bottom left corner, tap = list): "⏳ 3 photos waiting to upload" ----
+async function opqRefresh(){
+  try{const all=await opqAll()||[];const w=all.filter(r=>!r.driveId);opqState.n=w.length;opqState.err=w.filter(r=>r.status==='error').length;}catch(e){}
+  opqRender();
+}
+function opqRender(total){
+  let b=document.getElementById('opq-badge');
+  if(!b){b=document.createElement('div');b.id='opq-badge';b.onclick=opqShowList;
+    b.style.cssText='position:fixed;bottom:12px;left:12px;z-index:9990;padding:7px 16px;border-radius:18px;font:700 13px Segoe UI,Arial,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.3);cursor:pointer;display:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis';
+    document.body.appendChild(b);}
+  const s=opqState,n=s.n;
+  if(n){
+    clearTimeout(opqDoneTimer);opqDoneTimer=null;opqShownN=n;
+    const pl=n===1?'photo':'photos';
+    let t=s.sending?`⬆ Uploading photo ${s.sending} of ${total||n}…`:`⏳ ${n} ${pl} waiting to upload`;
+    if(!s.sending&&s.login)t=`🔑 Connect OneDrive to upload ${n} ${pl}`;
+    else if(!s.sending&&s.offline)t+=' · no internet';
+    else if(!s.sending&&s.err)t+=` · ${s.err} with errors`;
+    b.textContent=t;b.style.background=s.login||s.err?'#fde4e4':'#fff1d6';b.style.color=s.login||s.err?'#b3261e':'#7a4b00';b.style.display='block';
+  }else if(opqShownN){
+    opqShownN=0;b.textContent='✓ All photos uploaded';b.style.background='#dff2e3';b.style.color='#1f6b2a';b.style.display='block';
+    clearTimeout(opqDoneTimer);opqDoneTimer=setTimeout(()=>{opqDoneTimer=null;b.style.display='none';},4000);
+  }else if(!opqDoneTimer)b.style.display='none';   // the green ✓ stays its 4 s
+}
+function opqWhen(iso){const d=new Date(iso),p=n=>String(n).padStart(2,'0');return isNaN(d)?'':`${p(d.getDate())}.${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`;}   // tablet's local time
+async function opqShowList(){
+  let all=[];try{all=(await opqAll()||[]).filter(r=>!r.driveId);}catch(e){}
+  let m=document.getElementById('opq-modal');if(m)m.remove();
+  m=document.createElement('div');m.id='opq-modal';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Segoe UI,Arial,sans-serif';
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const row=r=>`<tr><td>${esc(r.app)}</td><td>${esc(r.module)}</td><td>${esc(r.label)}</td><td>${esc(opqWhen(r.created))}</td><td style="color:${r.status==='error'?'#c62828':'#7a4b00'}">${r.status==='error'?'error: '+esc(r.error):r.discarded?'removed → VECS':'waiting'}</td></tr>`;
+  const s=opqState;
+  m.innerHTML=`<div style="background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:18px;box-shadow:0 8px 30px rgba(0,0,0,.25)">
+    <div style="font-weight:800;font-size:16px;color:#1a3a2a;margin-bottom:6px">Photos waiting to upload: ${all.length}</div>
+    <div style="font-size:13px;color:#555;margin-bottom:10px">They are kept on this tablet and go to OneDrive by themselves when there is internet and an app is open.
+      ${s.login?'<b style="color:#c62828">Sign-in has expired — connect OneDrive.</b>':s.offline?'<b>No internet right now.</b>':''}</div>
+    ${all.length?`<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="background:#f0f8f2"><th align="left">App</th><th align="left">Module</th><th align="left">Where</th><th align="left">Taken</th><th align="left">Status</th></tr>${all.map(row).join('')}</table>`:''}
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      ${s.login&&typeof handleConnect==='function'?'<button id="opq-conn" style="flex:1;padding:12px;border-radius:8px;border:none;background:#2d5a3d;color:#fff;font-weight:700;font-size:14px">Connect OneDrive</button>':''}
+      <button id="opq-now" style="flex:1;padding:12px;border-radius:8px;border:1px solid #2d5a3d;background:#fff;color:#2d5a3d;font-weight:700;font-size:14px">Send now</button>
+      <button id="opq-close" style="flex:1;padding:12px;border-radius:8px;border:1px solid #ddd;background:#f5f5f5;color:#555;font-size:14px">Close</button></div></div>`;
+  document.body.appendChild(m);
+  m.onclick=e=>{if(e.target===m)m.remove();};
+  m.querySelector('#opq-close').onclick=()=>m.remove();
+  m.querySelector('#opq-now').onclick=()=>{m.remove();opqKick(0);};
+  const c=m.querySelector('#opq-conn');if(c)c.onclick=()=>{m.remove();handleConnect();};
+}
+function opqStart(account){
+  opqAcctId=account||'hvac';
+  window.addEventListener('online',()=>opqKick(1000));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)opqKick(1500);});
+  // photos uploaded while this app was closed: their ids are fixed in this app's saved data at once
+  opqLoadResolved().then(()=>{const m=opqResolved;if(Object.keys(m).length&&typeof window.opqOnResolved==='function')try{window.opqOnResolved(m,[]);}catch(e){}
+    opqRefresh();opqKick(2000);});
+}
+// ========== END OFFLINE PHOTOS ==========
 // ========== INIT ==========
 (function showVersion(){
   const d=new Date(document.lastModified),p=n=>String(n).padStart(2,'0'),el=document.getElementById('app-version');
@@ -2137,8 +2399,17 @@ function openDeepLink(){
   if(currentProject!==dl.project)return;
   openModule(dl.module);
 }
+// OFFLINE PHOTOS → this app: uploaded photos get their OneDrive ids in memory; JSON files fixed on OneDrive get their new eTag
+window.opqOnResolved=(map,files)=>{
+  const pd=modData[currentProject]||{};let n=0;
+  Object.values(pd).forEach(e=>{if(e&&e.data)n+=opqDeepReplace(e.data,map);});
+  if(ctx&&ctx.data)n+=opqDeepReplace(ctx.data,map);
+  (files||[]).forEach(f=>{Object.values(pd).forEach(e=>{if(e&&e.fileId===f.id){e.eTag=f.eTag;n++;}});if(ctx&&ctx.entry&&ctx.entry.fileId===f.id)ctx.entry.eTag=f.eTag;});
+  if(n){saveCache();if(ctx&&isFormOpen())renderPhotos();}
+};
 (async()=>{
   fillProjectSelect();
+  opqStart('hvac');   // photos are sent with the shared HVAC / QC-1 / QC-2 / Plumbing sign-in
   if(loadCache())renderOverview();else renderOverview();
   const url=new URL(location.href),code=url.searchParams.get('code');
   if(code){

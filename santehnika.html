@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Nordic Homes — Plumbing Fixtures</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f0f2f5;min-height:100vh;color:#1a1a2e;}
+.topbar{background:linear-gradient(135deg,#1a3a2a 0%,#2d5a3d 100%);color:#fff;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,0.3);}
+.topbar-inner{display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap;}
+.topbar-title{font-size:15px;font-weight:700;letter-spacing:0.5px;}
+.topbar-sub{font-size:11px;opacity:0.7;}
+.topbar-controls{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:wrap;}
+select.top-sel{padding:6px 10px;border-radius:7px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.12);color:#fff;font-size:13px;cursor:pointer;}
+select.top-sel option{background:#1a3a2a;color:#fff;}
+.btn-connect{padding:6px 14px;border-radius:7px;border:1px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.1);color:#fff;font-size:13px;cursor:pointer;font-weight:600;}
+.btn-connect:hover{background:rgba(255,255,255,0.2);}
+.btn-connect.connected{background:rgba(80,200,120,0.25);border-color:rgba(80,200,120,0.5);}
+.statusbar{background:#1a3a2a;color:rgba(255,255,255,0.75);font-size:11px;padding:4px 16px;min-height:22px;}
+.main{padding:16px;max-width:1200px;margin:0 auto;}
+.form-card{background:#fff;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.08);padding:16px 18px;margin-bottom:14px;}
+.form-card h3{font-size:15px;font-weight:700;color:#2d5a3d;margin-bottom:12px;padding-bottom:8px;border-bottom:2px solid #e8f5ec;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.back-btn{display:inline-flex;align-items:center;gap:6px;color:#2d5a3d;font-size:14px;font-weight:600;cursor:pointer;margin-bottom:12px;background:none;border:none;padding:4px 0;}
+.btn-primary{padding:12px 22px;background:#2d5a3d;color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;}
+.btn-secondary{padding:12px 22px;background:#fff;color:#2d5a3d;border:2px solid #2d5a3d;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;}
+.btn-danger{padding:12px 22px;background:#fff;color:#c62828;border:2px solid #c62828;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;}
+.warn-box{background:#fff8e1;border:1px solid #f3d49a;color:#7a4b00;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px}
+.err-box{background:#fdecea;border:1px solid #f4b8b5;color:#b3261e;border-radius:8px;padding:10px 12px;font-size:13px;margin-bottom:10px;font-weight:600}
+/* module blocks + search (large projects) */
+.mod-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 10px}
+.mod-q{flex:1 1 260px;min-width:200px;padding:10px 12px;font-size:16px;border:1.5px solid #c9d6cd;border-radius:10px;background:#fff;color:#222}
+.blk-chips{display:flex;gap:6px;flex-wrap:wrap}
+.blk-chip{padding:8px 14px;border-radius:18px;border:1.5px solid #2d5a3d;background:#fff;color:#2d5a3d;font-weight:700;font-size:13px;cursor:pointer}
+.blk-chip.on{background:#2d5a3d;color:#fff}
+.mod-q-count{font-size:12px;color:#777}
+.fhide{display:none!important}
+.blk-sub{font-weight:400;color:#555;font-size:12px}
+.blk-head{grid-column:1/-1;background:#e8f0ea;border-left:4px solid #2d5a3d;border-radius:6px;padding:8px 12px;font-weight:800;color:#1a3a2a;font-size:14px;margin-top:6px}
+.mod-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.mod-card{background:#fff;border-radius:10px;box-shadow:0 1px 5px rgba(0,0,0,.08);padding:12px 14px;cursor:pointer;border-left:5px solid #ccc}
+.mod-card:hover{filter:brightness(.98)}
+.mod-card.none{opacity:.55;cursor:default}
+.mod-card.all{border-left-color:#2e7d32}.mod-card.bad{border-left-color:#c62828}.mod-card.part{border-left-color:#e8a33a}
+.mod-card .mc-t{font-weight:800;color:#1a3a2a;font-size:15px;display:flex;justify-content:space-between;gap:6px}
+.mod-card .mc-s{font-size:12px;color:#666;margin-top:3px}
+.mod-bar{height:4px;background:#e3ece6;border-radius:2px;margin-top:6px;overflow:hidden;}
+.mod-bar>div{height:100%;background:#2e7d32;}
+.chip{display:inline-block;padding:2px 9px;border-radius:10px;font-size:11px;font-weight:700;white-space:nowrap}
+.chip.ho{background:#e3ecff;color:#1d4ed8}
+/* Plumbing additions */
+.who{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:#f8fdf9;border:1.5px solid #9fbfaa;margin-bottom:12px}
+.who label{font-weight:700;font-size:14px;color:#1a3a2a}
+.who select{flex:1 1 220px;padding:12px;font-size:16px;border:1.5px solid #2d5a3d;border-radius:9px;background:#fff}
+.who.need{border-color:#c62828;background:#fdecea}
+.sum-line{font-size:14px;color:#444;margin-bottom:6px}
+.sum-line b{color:#1a3a2a}
+.cat-head{font-size:13px;font-weight:800;color:#2d5a3d;text-transform:uppercase;letter-spacing:.4px;margin:14px 0 6px}
+.it{border:1px solid #e3e8e4;border-left:6px solid #ccc;border-radius:10px;padding:10px 12px;margin-bottom:8px;background:#fff}
+.it.installed{border-left-color:#2e7d32;background:#f6fbf7}
+.it.missing{border-left-color:#e8a33a;background:#fffaf0}
+.it.damaged{border-left-color:#c62828;background:#fff6f6}
+.it-top{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.it-nr{font-weight:800;color:#888;min-width:26px;font-size:15px}
+.it-txt{flex:1 1 220px;min-width:0}
+.it-name{font-weight:800;font-size:16px;color:#1a3a2a}
+.it-spec{font-size:12px;color:#666;margin-top:2px}
+.it-qty{font-weight:800;font-size:15px;color:#1a3a2a;white-space:nowrap}
+.st-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.st-btn{flex:1 1 110px;min-height:48px;padding:10px 8px;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer;background:#fff}
+.st-btn.installed{border:2px solid #2e7d32;color:#2e7d32}.st-btn.installed.on{background:#2e7d32;color:#fff}
+.st-btn.missing{border:2px solid #c77700;color:#9a5a00}.st-btn.missing.on{background:#e8a33a;border-color:#e8a33a;color:#fff}
+.st-btn.damaged{border:2px solid #c62828;color:#c62828}.st-btn.damaged.on{background:#c62828;color:#fff}
+.qty-row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:#444;flex-wrap:wrap}
+.qty-row button{width:46px;height:42px;border-radius:9px;border:1.5px solid #2d5a3d;background:#fff;color:#2d5a3d;font-size:22px;font-weight:800;cursor:pointer}
+.qty-row b{font-size:18px;min-width:52px;text-align:center;color:#1a3a2a}
+.it-bottom{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.it-bottom input{flex:1 1 220px;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:15px;font-family:inherit}
+.ph-btn{min-width:52px;height:44px;border-radius:9px;border:1.5px solid #2d5a3d;background:#fff;font-size:20px;cursor:pointer}
+.it-meta{font-size:11px;color:#777;margin-top:6px}
+.ph-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.photo-thumb{position:relative;width:84px;aspect-ratio:4/3;border-radius:8px;overflow:hidden;background:#eee;border:1px solid #ddd;cursor:pointer;}
+.photo-thumb img{width:100%;height:100%;object-fit:cover;display:block;}
+.photo-thumb .rm{position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;border:none;background:rgba(0,0,0,.6);color:#fff;cursor:pointer;font-size:13px;}
+.photo-thumb .up{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.75);font-size:11px;color:#2d5a3d;font-weight:600;}
+.ho-box{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ho-box .t{flex:1 1 240px;font-size:14px;color:#444}
+.save-ind{font-size:12px;font-weight:700;margin-left:auto}
+.save-ind.ok{color:#2e7d32}.save-ind.busy{color:#9a5a00}.save-ind.err{color:#c62828}
+.lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:9999;align-items:center;justify-content:center;}
+.lightbox.open{display:flex;}
+.lightbox img{max-width:92%;max-height:92%;border-radius:8px;object-fit:contain;}
+.lightbox-close{position:absolute;top:16px;right:20px;color:#fff;font-size:36px;cursor:pointer;background:none;border:none;line-height:1;}
+@media(max-width:600px){.topbar-controls{width:100%;}}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <div class="topbar-inner">
+    <div>
+      <div class="topbar-title">🏠 Nordic Homes</div>
+      <div class="topbar-sub">Plumbing &amp; Sanitary Fixtures · <span id="app-version"></span></div>
+    </div>
+    <div class="topbar-controls">
+      <select class="top-sel" id="project-sel" onchange="onProjectChange()"></select>
+      <button class="btn-connect" id="connect-btn" onclick="handleConnect()">⬤ Connect OneDrive</button>
+      <button class="btn-connect" onclick="forceRefresh()" title="Reload from OneDrive" style="padding:6px 10px;font-size:16px">🔄</button>
+    </div>
+  </div>
+</div>
+<div class="statusbar" id="statusbar">Not connected to OneDrive.</div>
+
+<div class="main">
+  <div id="view-overview">
+    <div id="ov-msg"></div>
+    <div class="mod-tools" id="mod-tools" style="display:none"></div>
+    <div id="ov-wrap"><p style="color:#999;font-size:13px;padding:20px 0;">Connect OneDrive to load data.</p></div>
+  </div>
+  <div id="view-module" style="display:none">
+    <button class="back-btn" onclick="goOverview()">← All modules</button>
+    <div id="module-content"></div>
+  </div>
+</div>
+
+<input type="file" id="camera-input" accept="image/*" capture="environment" style="display:none"/>
+<input type="file" id="file-input" accept="image/*" multiple style="display:none"/>
+
+<div class="lightbox" id="lightbox" onclick="if(event.target===this)this.classList.remove('open')">
+  <button class="lightbox-close" onclick="document.getElementById('lightbox').classList.remove('open')">&times;</button>
+  <img id="lightbox-img" src="" alt="Photo"/>
+</div>
+
+<div id="photo-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9998;align-items:flex-end;justify-content:center">
+  <div style="background:#fff;border-radius:16px 16px 0 0;padding:24px 20px 32px;width:100%;max-width:480px;text-align:center">
+    <p id="photo-modal-title" style="font-size:15px;font-weight:700;margin-bottom:20px;color:#333">Add photo</p>
+    <button onclick="photoModalChoose('camera')" style="width:100%;padding:16px;border:1.5px solid #1a3a2a;border-radius:12px;background:#1a3a2a;color:#fff;font-size:15px;font-weight:700;cursor:pointer;margin-bottom:10px">📷 Take photo (camera)</button>
+    <button onclick="photoModalChoose('gallery')" style="width:100%;padding:14px;border:1.5px solid #444;border-radius:12px;background:#444;color:#fff;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:10px">🖼 Choose from gallery</button>
+    <button id="photo-modal-done" onclick="closePhotoModal()" style="width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;background:#f5f5f5;color:#666;font-size:14px;cursor:pointer">Cancel</button>
+  </div>
+</div>
+
+<script>
+// ========== CONFIG ==========
+const MS_CLIENT_ID='18090634-b157-4e0c-837d-590122ea9eca';
+const MS_TENANT_ID='aac98fec-0701-4329-ad5d-8b1d279eeb6c';
+const MS_SCOPES=['Files.ReadWrite','User.Read'];
+// Sign-in goes through hvac.html (already registered in Azure) and comes back here (relay "santehnika" in hvac.html).
+const APP_DIR=window.location.origin+window.location.pathname.replace(/[^/]*$/,'');
+const MS_REDIRECT_URI=APP_DIR+'hvac.html';
+const LOGIN_STATE='santehnika';
+const GRAPH_BASE='https://graph.microsoft.com/v1.0';
+// Same sign-in storage as the HVAC app → one connection for all apps on the tablet
+const LS_RT='hvac_ms_refresh_token', LS_EXP='hvac_ms_token_expiry';
+
+// ---- GER Oldenburg: 166 modules, production order by block B1 → A → B2 → C ("OLB moduļi ražošanai", 17.11.2026; B1 order updated 04.12.2026, 17.12.2026) ----
+const OLB_GROUPS=[{"name":"B1","modules":["OLB 007-1","OLB 005-1","OLB 007-2","OLB 107-1","OLB 207-2","OLB 106-1","OLB 107-2","OLB 207-1","OLB 106-2","OLB 206-1","OLB 206-2","OLB 105-1","OLB 205-1","OLB 008-1","OLB 008-2","OLB 108-1","OLB 108-2","OLB 208-1","OLB 208-2","OLB 006-1","OLB 006-2","OLB 307-1","OLB 307-2","OLB 306-1","OLB 306-2","OLB 305-1","OLB 308-1","OLB 308-2"]},{"name":"A","modules":["OLB 010-3","OLB 009-2","OLB 110-3","OLB 109-2","OLB 210-3","OLB 209-2","OLB 011-2","OLB 111-2","OLB 211-2","OLB 212-2","OLB 010-1","OLB 110-1","OLB 210-1","OLB 011-1","OLB 111-1","OLB 211-1","OLB 010-2","OLB 110-2","OLB 210-2","OLB 009-1","OLB 109-1","OLB 209-1","OLB 012-1","OLB 112-1","OLB 212-1","OLB 012-2","OLB 112-2","OLB 309-3","OLB 310-2","OLB 309-1","OLB 310-1","OLB 309-2"]},{"name":"B2","modules":["OLB 004-1","OLB 002-1","OLB 104-1","OLB 102-1","OLB 204-1","OLB 202-1","OLB 304-1","OLB 302-1","OLB 105-2","OLB 205-2","OLB 203-2","OLB 202-2","OLB 303-2","OLB 302-2","OLB 005-2","OLB 003-2","OLB 002-2","OLB 103-2","OLB 102-2","OLB 003-1","OLB 103-1","OLB 203-1","OLB 303-1","OLB 001-1","OLB 101-1","OLB 201-1","OLB 301-1","OLB 001-2","OLB 101-2","OLB 201-2","OLB 301-2","OLB 305-2","OLB 403-2","OLB 402-2","OLB 204-2","OLB 304-2","OLB 004-2","OLB 104-2","OLB 401-1","OLB 401-2","OLB 404-3","OLB 403-1","OLB 402-1","OLB 404-1","OLB 404-2"]},{"name":"C","modules":["OLB 016-2","OLB 015-2","OLB 014-2","OLB 013-2","OLB 116-2","OLB 115-2","OLB 114-2","OLB 113-2","OLB 216-2","OLB 215-2","OLB 214-2","OLB 213-2","OLB 313-3","OLB 312-3","OLB 311-2","OLB 017-2","OLB 018-2","OLB 019-2","OLB 117-2","OLB 118-2","OLB 119-2","OLB 217-2","OLB 218-2","OLB 219-2","OLB 314-3","OLB 315-2","OLB 015-1","OLB 014-1","OLB 115-1","OLB 114-1","OLB 215-1","OLB 214-1","OLB 019-1","OLB 119-1","OLB 219-1","OLB 315-1","OLB 013-1","OLB 113-1","OLB 213-1","OLB 311-1","OLB 018-1","OLB 118-1","OLB 218-1","OLB 017-1","OLB 117-1","OLB 217-1","OLB 016-1","OLB 116-1","OLB 216-1","OLB 313-2","OLB 312-2","OLB 406-2","OLB 405-2","OLB 407-2","OLB 313-1","OLB 314-1","OLB 314-2","OLB 312-1","OLB 405-1","OLB 406-1","OLB 407-1"]}];
+const OLB_INFO={"OLB 007-1":"A5 · EG · dry","OLB 005-1":"A5 · EG · dry","OLB 107-1":"A5 · 1.OG · dry","OLB 105-1":"A5 · 1.OG · dry","OLB 207-1":"A5 · 2.OG · dry","OLB 205-1":"A5 · 2.OG · dry","OLB 007-2":"A4 · EG · wet","OLB 107-2":"A4 · 1.OG · wet","OLB 106-2":"A4 · 1.OG · wet","OLB 207-2":"A4 · 2.OG · wet","OLB 206-2":"A4 · 2.OG · wet","OLB 006-1":"A5+ · EG · dry","OLB 106-1":"A5+ · 1.OG · dry","OLB 206-1":"A5+ · 2.OG · dry","OLB 008-1":"B1+ · EG · dry","OLB 108-1":"B1+ · 1.OG · dry","OLB 208-1":"B1+ · 2.OG · dry","OLB 008-2":"B2 · EG · wet","OLB 108-2":"B2 · 1.OG · wet","OLB 208-2":"B2 · 2.OG · wet","OLB 307-2":"B5 · 3.OG · wet","OLB 306-2":"B5 · 3.OG · wet","OLB 307-1":"B6 · 3.OG · dry","OLB 305-1":"B6 · 3.OG · dry","OLB 006-2":"A6 · EG · wet","OLB 308-1":"B3 · 3.OG · dry","OLB 308-2":"B4 · 3.OG · wet","OLB 306-1":"B6+ · 3.OG · dry","OLB 010-3":"A4 · EG · wet","OLB 009-2":"A4 · EG · wet","OLB 110-3":"A4 · 1.OG · wet","OLB 109-2":"A4 · 1.OG · wet","OLB 210-3":"A4 · 2.OG · wet","OLB 209-2":"A4 · 2.OG · wet","OLB 011-2":"A4M · EG · wet","OLB 111-2":"A4M · 1.OG · wet","OLB 211-2":"A4M · 2.OG · wet","OLB 212-2":"A4M · 2.OG · wet","OLB 010-1":"A1 · EG · dry","OLB 110-1":"A1 · 1.OG · dry","OLB 210-1":"A1 · 2.OG · dry","OLB 011-1":"A2 · EG · dry","OLB 111-1":"A2 · 1.OG · dry","OLB 211-1":"A2 · 2.OG · dry","OLB 010-2":"A3 · EG · dry","OLB 110-2":"A3 · 1.OG · dry","OLB 210-2":"A3 · 2.OG · dry","OLB 009-1":"A5 · EG · dry","OLB 109-1":"A5 · 1.OG · dry","OLB 209-1":"A5 · 2.OG · dry","OLB 012-1":"A5M+ · EG · dry","OLB 112-1":"A5M+ · 1.OG · dry","OLB 212-1":"A5M+ · 2.OG · dry","OLB 012-2":"A6M · EG · wet","OLB 112-2":"A6M · 1.OG · wet","OLB 309-3":"A10 · 3.OG · wet","OLB 310-2":"A10M · 3.OG · wet","OLB 309-1":"A7 · 3.OG · dry","OLB 310-1":"A8+ · 3.OG · dry","OLB 309-2":"A9 · 3.OG · dry","OLB 004-1":"A5+ · EG · dry","OLB 002-1":"A5+ · EG · dry","OLB 104-1":"A5+ · 1.OG · dry","OLB 102-1":"A5+ · 1.OG · dry","OLB 204-1":"A5+ · 2.OG · dry","OLB 202-1":"A5+ · 2.OG · dry","OLB 304-1":"A5+ · 3.OG · dry","OLB 302-1":"A5+ · 3.OG · dry","OLB 105-2":"A4 · 1.OG · wet","OLB 205-2":"A4 · 2.OG · wet","OLB 203-2":"A4 · 2.OG · wet","OLB 202-2":"A4 · 2.OG · wet","OLB 303-2":"A4 · 3.OG · wet","OLB 302-2":"A4 · 3.OG · wet","OLB 005-2":"A6 · EG · wet","OLB 003-2":"A6 · EG · wet","OLB 002-2":"A6 · EG · wet","OLB 103-2":"A6 · 1.OG · wet","OLB 102-2":"A6 · 1.OG · wet","OLB 003-1":"A5* · EG · dry","OLB 103-1":"A5* · 1.OG · dry","OLB 203-1":"A5* · 2.OG · dry","OLB 303-1":"A5* · 3.OG · dry","OLB 001-1":"B1M+ · EG · dry","OLB 101-1":"B1M+ · 1.OG · dry","OLB 201-1":"B1M+ · 2.OG · dry","OLB 301-1":"B1M+ · 3.OG · dry","OLB 001-2":"B2M · EG · wet","OLB 101-2":"B2M · 1.OG · wet","OLB 201-2":"B2M · 2.OG · wet","OLB 301-2":"B2M · 3.OG · wet","OLB 305-2":"B5 · 3.OG · wet","OLB 403-2":"B5 · 4.OG · wet","OLB 402-2":"B5 · 4.OG · wet","OLB 204-2":"A4* · 2.OG · wet","OLB 304-2":"A4* · 3.OG · wet","OLB 004-2":"A6* · EG · wet","OLB 104-2":"A6* · 1.OG · wet","OLB 401-1":"B10 · 4.OG · dry","OLB 401-2":"B4M · 4.OG · wet","OLB 404-3":"B5* · 4.OG · wet","OLB 403-1":"B6* · 4.OG · dry","OLB 402-1":"B6+ · 4.OG · dry","OLB 404-1":"B7 · 4.OG · dry","OLB 404-2":"B8+ · 4.OG · dry","OLB 016-2":"A4 · EG · wet","OLB 015-2":"A4 · EG · wet","OLB 014-2":"A4 · EG · wet","OLB 013-2":"A4 · EG · wet","OLB 116-2":"A4 · 1.OG · wet","OLB 115-2":"A4 · 1.OG · wet","OLB 114-2":"A4 · 1.OG · wet","OLB 113-2":"A4 · 1.OG · wet","OLB 216-2":"A4 · 2.OG · wet","OLB 215-2":"A4 · 2.OG · wet","OLB 214-2":"A4 · 2.OG · wet","OLB 213-2":"A4 · 2.OG · wet","OLB 313-3":"A4 · 3.OG · wet","OLB 312-3":"A4 · 3.OG · wet","OLB 311-2":"A4 · 3.OG · wet","OLB 017-2":"A4M · EG · wet","OLB 018-2":"A4M · EG · wet","OLB 019-2":"A4M · EG · wet","OLB 117-2":"A4M · 1.OG · wet","OLB 118-2":"A4M · 1.OG · wet","OLB 119-2":"A4M · 1.OG · wet","OLB 217-2":"A4M · 2.OG · wet","OLB 218-2":"A4M · 2.OG · wet","OLB 219-2":"A4M · 2.OG · wet","OLB 314-3":"A4M · 3.OG · wet","OLB 315-2":"A4M · 3.OG · wet","OLB 015-1":"A5 · EG · dry","OLB 014-1":"A5 · EG · dry","OLB 115-1":"A5 · 1.OG · dry","OLB 114-1":"A5 · 1.OG · dry","OLB 215-1":"A5 · 2.OG · dry","OLB 214-1":"A5 · 2.OG · dry","OLB 019-1":"A5M · EG · dry","OLB 119-1":"A5M · 1.OG · dry","OLB 219-1":"A5M · 2.OG · dry","OLB 315-1":"A5M · 3.OG · dry","OLB 013-1":"A5+ · EG · dry","OLB 113-1":"A5+ · 1.OG · dry","OLB 213-1":"A5+ · 2.OG · dry","OLB 311-1":"A5+ · 3.OG · dry","OLB 018-1":"A5M+ · EG · dry","OLB 118-1":"A5M+ · 1.OG · dry","OLB 218-1":"A5M+ · 2.OG · dry","OLB 017-1":"A2 · EG · dry","OLB 117-1":"A2 · 1.OG · dry","OLB 217-1":"A2 · 2.OG · dry","OLB 016-1":"A2M · EG · dry","OLB 116-1":"A2M · 1.OG · dry","OLB 216-1":"A2M · 2.OG · dry","OLB 313-2":"A3 · 3.OG · dry","OLB 312-2":"A3 · 3.OG · dry","OLB 406-2":"C2 · 4.OG · wet","OLB 405-2":"C2 · 4.OG · wet","OLB 407-2":"C2M · 4.OG · wet","OLB 313-1":"A1 · 3.OG · dry","OLB 314-1":"A1M · 3.OG · dry","OLB 314-2":"A3M+ · 3.OG · dry","OLB 312-1":"C1 · 3.OG · dry","OLB 405-1":"C3+ · 4.OG · dry","OLB 406-1":"C4 · 4.OG · dry","OLB 407-1":"C4M · 4.OG · dry"};   // type · floor · dry/wet (shown under the module number, used by search)
+const OLB_OLDID={"OLB 007-1":"B-1-01","OLB 005-1":"B-1-02","OLB 107-1":"B-1-03","OLB 105-1":"B-1-04","OLB 207-1":"B-1-05","OLB 205-1":"B-1-06","OLB 007-2":"B-1-07","OLB 107-2":"B-1-08","OLB 106-2":"B-1-09","OLB 207-2":"B-1-10","OLB 206-2":"B-1-11","OLB 006-1":"B-1-12","OLB 106-1":"B-1-13","OLB 206-1":"B-1-14","OLB 008-1":"B-1-15","OLB 108-1":"B-1-16","OLB 208-1":"B-1-17","OLB 008-2":"B-1-18","OLB 108-2":"B-1-19","OLB 208-2":"B-1-20","OLB 307-2":"B-1-21","OLB 306-2":"B-1-22","OLB 307-1":"B-1-23","OLB 305-1":"B-1-24","OLB 006-2":"B-1-25","OLB 308-1":"B-1-26","OLB 308-2":"B-1-27","OLB 306-1":"B-1-28","OLB 010-3":"A-01","OLB 009-2":"A-02","OLB 110-3":"A-03","OLB 109-2":"A-04","OLB 210-3":"A-05","OLB 209-2":"A-06","OLB 011-2":"A-07","OLB 111-2":"A-08","OLB 211-2":"A-09","OLB 212-2":"A-10","OLB 010-1":"A-11","OLB 110-1":"A-12","OLB 210-1":"A-13","OLB 011-1":"A-14","OLB 111-1":"A-15","OLB 211-1":"A-16","OLB 010-2":"A-17","OLB 110-2":"A-18","OLB 210-2":"A-19","OLB 009-1":"A-20","OLB 109-1":"A-21","OLB 209-1":"A-22","OLB 012-1":"A-23","OLB 112-1":"A-24","OLB 212-1":"A-25","OLB 012-2":"A-26","OLB 112-2":"A-27","OLB 309-3":"A-28","OLB 310-2":"A-29","OLB 309-1":"A-30","OLB 310-1":"A-31","OLB 309-2":"A-32","OLB 004-1":"B-2-01","OLB 002-1":"B-2-02","OLB 104-1":"B-2-03","OLB 102-1":"B-2-04","OLB 204-1":"B-2-05","OLB 202-1":"B-2-06","OLB 304-1":"B-2-07","OLB 302-1":"B-2-08","OLB 105-2":"B-2-09","OLB 205-2":"B-2-10","OLB 203-2":"B-2-11","OLB 202-2":"B-2-12","OLB 303-2":"B-2-13","OLB 302-2":"B-2-14","OLB 005-2":"B-2-15","OLB 003-2":"B-2-16","OLB 002-2":"B-2-17","OLB 103-2":"B-2-18","OLB 102-2":"B-2-19","OLB 003-1":"B-2-20","OLB 103-1":"B-2-21","OLB 203-1":"B-2-22","OLB 303-1":"B-2-23","OLB 001-1":"B-2-24","OLB 101-1":"B-2-25","OLB 201-1":"B-2-26","OLB 301-1":"B-2-27","OLB 001-2":"B-2-28","OLB 101-2":"B-2-29","OLB 201-2":"B-2-30","OLB 301-2":"B-2-31","OLB 305-2":"B-2-32","OLB 403-2":"B-2-33","OLB 402-2":"B-2-34","OLB 204-2":"B-2-35","OLB 304-2":"B-2-36","OLB 004-2":"B-2-37","OLB 104-2":"B-2-38","OLB 401-1":"B-2-39","OLB 401-2":"B-2-40","OLB 404-3":"B-2-41","OLB 403-1":"B-2-42","OLB 402-1":"B-2-43","OLB 404-1":"B-2-44","OLB 404-2":"B-2-45","OLB 016-2":"C-01","OLB 015-2":"C-02","OLB 014-2":"C-03","OLB 013-2":"C-04","OLB 116-2":"C-05","OLB 115-2":"C-06","OLB 114-2":"C-07","OLB 113-2":"C-08","OLB 216-2":"C-09","OLB 215-2":"C-10","OLB 214-2":"C-11","OLB 213-2":"C-12","OLB 313-3":"C-13","OLB 312-3":"C-14","OLB 311-2":"C-15","OLB 017-2":"C-16","OLB 018-2":"C-17","OLB 019-2":"C-18","OLB 117-2":"C-19","OLB 118-2":"C-20","OLB 119-2":"C-21","OLB 217-2":"C-22","OLB 218-2":"C-23","OLB 219-2":"C-24","OLB 314-3":"C-25","OLB 315-2":"C-26","OLB 015-1":"C-27","OLB 014-1":"C-28","OLB 115-1":"C-29","OLB 114-1":"C-30","OLB 215-1":"C-31","OLB 214-1":"C-32","OLB 019-1":"C-33","OLB 119-1":"C-34","OLB 219-1":"C-35","OLB 315-1":"C-36","OLB 013-1":"C-37","OLB 113-1":"C-38","OLB 213-1":"C-39","OLB 311-1":"C-40","OLB 018-1":"C-41","OLB 118-1":"C-42","OLB 218-1":"C-43","OLB 017-1":"C-44","OLB 117-1":"C-45","OLB 217-1":"C-46","OLB 016-1":"C-47","OLB 116-1":"C-48","OLB 216-1":"C-49","OLB 313-2":"C-50","OLB 312-2":"C-51","OLB 406-2":"C-52","OLB 405-2":"C-53","OLB 407-2":"C-54","OLB 313-1":"C-55","OLB 314-1":"C-56","OLB 314-2":"C-57","OLB 312-1":"C-58","OLB 405-1":"C-59","OLB 406-1":"C-60","OLB 407-1":"C-61"};  // previous ID (OLB B-1-01 …) — search only
+const PROJECTS={
+  ISL_Holaborg:{label:'ISL Holaborg',folder:'ISL_Holaborg_QC',modules:['HLB 1-1','HLB 1-2','HLB 2','HLB 3-1','HLB 3-2','HLB 4','HLB 5-1','HLB 5-2']},
+  ISL_Jorfi:{label:'ISL Jorfi',folder:'ISL_Jorfi_QC',modules:['JF 1-1','JF 1-2','JF 2','JF 3-1','JF 3-2']},
+  ISL_Mariuborg:{label:'ISL Mariuborg',folder:'ISL_Mariuborg_QC',modules:['MB 1-1','MB 1-2','MB 2','MB 3-1','MB 3-2']},
+  GER_CS:{label:'GER CS Chimney Street',folder:'GER_Chimney Street_QC',modules:[0,1,2].flatMap(a=>[1,2,3,4,5,6,7,8].map(b=>`CS ${a}-${b}`))},
+  GER_OLB:{label:'GER Oldenburg',folder:'GER_Oldenburg_QC',address:'Oldenburg, Germany',groups:OLB_GROUPS,activeBlock:'B1',info:OLB_INFO,oldId:OLB_OLDID,modules:OLB_GROUPS.flatMap(g=>g.modules)}
+};
+
+// Performer list — the SAME as in hvac.html (shared: change it in both apps)
+const PERFORMERS=['Edgars Rumbenieks','Edgars Kutovskis','Andrejs Bekčevs','Kristians Vēveris-Bajinskis'];
+
+// ========== PLUMBING SETTINGS ==========
+// What is counted: Plumbing and Sanitary Fixtures only (products coming out of the floor / through the wall);
+// drain, water and heating fittings built into the module are NOT counted (Mārtiņš, 2026-12-17).
+// The material list per type, and which list each module uses, come from the Excel file (filled by Anete):
+//   table SanMateriali (Materiālu tips, Nr., Kategorija, Materiāls, …, Daudzums, Aktīvs) and SanModuli (Modulis, Materiālu tips, Nodots).
+// Each module is saved as {module} Santehnika/santehnika_{slug}.json (with the full history of every tap);
+// the app then mirrors the latest state into table SanUzskaite (one row per module × material, rows made by Claude's script).
+const SUBFOLDER=' Santehnika';
+const SAN_PROJECTS={GER_OLB:{xlsx:'Nordic_QC3/GER_Oldenburg_QC/Santehnika/Santehnikas uzskaite OLB.xlsx'}};
+const SAN_T={mod:'SanModuli',mat:'SanMateriali',rows:'SanUzskaite'};
+const ST={installed:{l:'Installed',lv:'Izbūvēts',b:'✓ Installed'},missing:{l:'Missing',lv:'Trūkst',b:'Missing'},damaged:{l:'Damaged',lv:'Bojāts',b:'Damaged'}};
+// Excel columns the app writes (names must not change in the Excel file)
+const XC_ROW=['Izbūvēts gab.','Statuss','Izpildītājs','Atzīmēts','Komentārs','Foto'];
+
+// ========== STATE ==========
+let msToken=null,msTokenExpiry=0,msConnected=false,rootFolderId=null;
+let currentUserEmail='';
+let currentProject='GER_OLB';
+let folderCache={};
+let modData={};      // project -> {mod: {folderId, fileId, eTag, data|null}}
+let xls=null;        // {mats:{type:[item]}, modType:{mod:type}, loadedAt, error}
+let cur=null;        // open module: {mod}
+let photoUploadsInFlight=0;
+function proj(){return PROJECTS[currentProject];}
+function setStatus(m){document.getElementById('statusbar').textContent=m;}
+function todayISO(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function nowLocal(){const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;}
+function fmtD(s){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?`${m[3]}.${m[2]}.${m[1]}`:(s||'');}
+function fmtDT(s){const m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(s||'');return m?`${m[3]}.${m[2]} ${m[4]}:${m[5]}`:fmtD(s);}
+function slug(mod){return mod.replace(/[ -]/g,'');}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function encPath(p){return p.split('/').map(encodeURIComponent).join('/');}
+function safeName(s){return String(s||'').replace(/[\\/:*?"<>|#%]/g,'-').replace(/\s+/g,' ').trim().slice(0,40);}
+function modDir(mod){return `Nordic_QC3/${proj().folder}/${modFolderPath(proj(),mod)}/${mod}${SUBFOLDER}`;}
+function jsonName(mod){return `santehnika_${slug(mod)}.json`;}
+
+// Only wet modules have plumbing fixtures: the project's module list is narrowed at start-up
+// (block order and block folder numbers stay the same — every block keeps its place, even if empty).
+function isWet(cfg,m){return /·\s*wet\b/.test((cfg.info&&cfg.info[m])||'');}
+function wetOnly(cfg){
+  if(!cfg.groups||!cfg.info)return cfg;
+  const groups=cfg.groups.map(g=>({name:g.name,modules:g.modules.filter(m=>isWet(cfg,m))}));
+  return Object.assign({},cfg,{groups,modules:groups.flatMap(g=>g.modules)});
+}
+Object.keys(SAN_PROJECTS).forEach(k=>{if(PROJECTS[k])PROJECTS[k]=wetOnly(PROJECTS[k]);});
+
+// ========== UI HELPERS (shared with HVAC) ==========
+function showToast(msg){
+  let t=document.getElementById('toast');
+  if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t);}
+  t.style.cssText='position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1f6b2a;color:#fff;padding:12px 22px;border-radius:24px;font-weight:700;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);z-index:9997;transition:opacity .4s;pointer-events:none';
+  t.textContent=msg;t.style.display='block';t.style.opacity='1';
+  clearTimeout(t._h);clearTimeout(t._h2);
+  t._h=setTimeout(()=>{t.style.opacity='0';t._h2=setTimeout(()=>{t.style.display='none';},450);},2200);
+}
+function showModal(title,html,buttons){
+  let m=document.getElementById('leave-modal');
+  if(!m){m=document.createElement('div');m.id='leave-modal';document.body.appendChild(m);}
+  const st={primary:'background:#2d5a3d;color:#fff;border:none',danger:'background:#fff;color:#c62828;border:1px solid #e0b4b4',plain:'background:#f5f5f5;color:#555;border:1px solid #ddd'};
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+  m.innerHTML=`<div style="background:#fff;border-radius:12px;max-width:440px;width:100%;max-height:90vh;overflow:auto;padding:20px;box-shadow:0 8px 30px rgba(0,0,0,.25)">
+    <div style="font-weight:700;font-size:16px;color:#1a3a2a;margin-bottom:6px">${title}</div>
+    <div style="font-size:13px;color:#555;margin-bottom:12px">${html}</div>
+    ${buttons.map((b,i)=>`<button data-i="${i}" style="display:block;width:100%;padding:12px;margin-top:8px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;${st[b.style]}">${b.label}</button>`).join('')}
+  </div>`;
+  m.querySelectorAll('button[data-i]').forEach(btn=>btn.onclick=async()=>{const b=buttons[+btn.dataset.i];m.remove();if(b.fn)await b.fn();});
+  return m;
+}
+function isModuleOpen(){const v=document.getElementById('view-module');return !!v&&v.style.display!=='none';}
+window.addEventListener('beforeunload',e=>{if(photoUploadsInFlight||saveBusy||Object.keys(dirtyMods).length){e.preventDefault();e.returnValue='';}});
+function showView(v){
+  ['overview','module'].forEach(x=>document.getElementById('view-'+x).style.display=x===v?'':'none');
+  window.scrollTo(0,0);
+}
+function goOverview(){
+  if(photoUploadsInFlight){showModal('Photo is still uploading','Please wait until the upload finishes.',[{label:'OK, wait',style:'primary'}]);return;}
+  cur=null;showView('overview');renderOverview();history.replaceState({v:'overview'},'','');
+}
+window.addEventListener('popstate',()=>{
+  const lb=document.getElementById('lightbox');
+  if(lb.classList.contains('open')){lb.classList.remove('open');history.pushState({v:'x'},'','');return;}
+  if(document.getElementById('photo-modal').style.display==='flex'){closePhotoModal();history.pushState({v:'x'},'','');return;}
+  if(isModuleOpen()){goOverview();return;}
+});
+
+// ========== AUTH (PKCE, shared with HVAC) ==========
+async function pkcePair(){
+  const arr=new Uint8Array(32);crypto.getRandomValues(arr);
+  const b64=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'');
+  const verifier=b64(arr);
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
+  return {verifier,challenge:b64(new Uint8Array(digest))};
+}
+async function handleConnect(){
+  if(msConnected){setStatus('Already connected.');return;}
+  if(localStorage.getItem(LS_RT)){
+    try{saveMsTokens(await refreshMsToken());msConnected=true;updateConnectBtn();await setupAndLoad();return;}
+    catch(e){if(/invalid_grant|AADSTS/i.test(e.message))localStorage.removeItem(LS_RT);}
+  }
+  const {verifier,challenge}=await pkcePair();
+  sessionStorage.setItem('san_pkce_verifier',verifier);
+  const params=new URLSearchParams({client_id:MS_CLIENT_ID,response_type:'code',redirect_uri:MS_REDIRECT_URI,
+    scope:MS_SCOPES.join(' ')+' offline_access',code_challenge:challenge,code_challenge_method:'S256',response_mode:'query',state:LOGIN_STATE});
+  location.href=`https://login.microsoftonline.com/${MS_TENANT_ID}/oauth2/v2.0/authorize?${params}`;
+}
+async function tokenCall(body){
+  const res=await fetch(`https://login.microsoftonline.com/${MS_TENANT_ID}/oauth2/v2.0/token`,{method:'POST',body:new URLSearchParams(body),headers:{'Content-Type':'application/x-www-form-urlencoded'}});
+  const data=await res.json();if(data.error)throw new Error(data.error_description||data.error);return data;
+}
+function exchangeMsCode(code){
+  const verifier=sessionStorage.getItem('san_pkce_verifier');
+  if(!verifier)throw new Error('Sign-in was started in another window — please press Connect again.');
+  return tokenCall({client_id:MS_CLIENT_ID,grant_type:'authorization_code',code,redirect_uri:MS_REDIRECT_URI,code_verifier:verifier,scope:MS_SCOPES.join(' ')+' offline_access'});
+}
+function refreshMsToken(){
+  const rt=localStorage.getItem(LS_RT);if(!rt)return Promise.reject(new Error('No refresh token'));
+  return tokenCall({client_id:MS_CLIENT_ID,grant_type:'refresh_token',refresh_token:rt,scope:MS_SCOPES.join(' ')+' offline_access'});
+}
+function saveMsTokens(d){
+  msToken=d.access_token;msTokenExpiry=Date.now()+(d.expires_in-300)*1000;
+  localStorage.setItem(LS_EXP,String(msTokenExpiry));if(d.refresh_token)localStorage.setItem(LS_RT,d.refresh_token);
+}
+let tokenRefreshPromise=null;
+async function ensureToken(){
+  if(msToken&&Date.now()<msTokenExpiry)return msToken;
+  if(!tokenRefreshPromise)tokenRefreshPromise=refreshMsToken().then(d=>{saveMsTokens(d);return msToken;}).finally(()=>{tokenRefreshPromise=null;});
+  return tokenRefreshPromise;
+}
+async function graphRequest(path,options={}){
+  const token=await ensureToken();
+  const res=await fetch(path.startsWith('http')?path:GRAPH_BASE+path,{...options,headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json',...(options.headers||{})}});
+  if(!res.ok){const err=await res.text();const e=new Error(`Graph ${res.status}: ${err.slice(0,300)}`);e.status=res.status;throw e;}
+  if(res.status===204)return {};
+  const ct=res.headers.get('content-type')||'';
+  if(ct.includes('json'))return res.json();
+  return res.text();
+}
+async function graphBytes(itemId){
+  const token=await ensureToken();
+  const res=await fetch(`${GRAPH_BASE}/me/drive/items/${itemId}/content`,{headers:{Authorization:`Bearer ${token}`}});
+  if(!res.ok)throw new Error('Download '+res.status);
+  return new Uint8Array(await res.arrayBuffer());
+}
+async function graphUpload(parentId,name,body,contentType,conflict='replace'){
+  const token=await ensureToken();
+  const res=await fetch(`${GRAPH_BASE}/me/drive/items/${parentId}:/${encodeURIComponent(name)}:/content?@microsoft.graph.conflictBehavior=${conflict}`,
+    {method:'PUT',headers:{Authorization:`Bearer ${token}`,'Content-Type':contentType},body});
+  if(!res.ok){const e=new Error('Upload '+res.status+': '+(await res.text()).slice(0,200));e.status=res.status;throw e;}
+  return res.json();
+}
+function updateConnectBtn(){
+  const b=document.getElementById('connect-btn');
+  b.textContent=msConnected?'✓ OneDrive connected':'⬤ Connect OneDrive';b.classList.toggle('connected',msConnected);
+}
+async function ensureFolder(parentId,name){
+  const key=parentId+'/'+name;if(folderCache[key])return folderCache[key];
+  const s=await graphRequest(`/me/drive/items/${parentId}/children?$filter=name eq '${encodeURIComponent(name.replace(/'/g,"''"))}'&$select=id,name,webUrl`);
+  let f=(s.value||[]).find(x=>x.name===name);
+  if(!f)f=await graphRequest(`/me/drive/items/${parentId}/children`,{method:'POST',body:JSON.stringify({name,folder:{},'@microsoft.graph.conflictBehavior':'fail'})})
+    .catch(async e=>{if(e.status===409){const s2=await graphRequest(`/me/drive/items/${parentId}/children?$filter=name eq '${encodeURIComponent(name.replace(/'/g,"''"))}'`);return (s2.value||[]).find(x=>x.name===name);}throw e;});
+  folderCache[key]=f;return f;
+}
+async function moduleFolder(mod){
+  const p=await ensureFolder(rootFolderId,proj().folder);
+  const blk=modBlockFolder(proj(),mod);
+  const parent=blk?await ensureFolder(p.id,blk):p;
+  const m=await ensureFolder(parent.id,mod);
+  return ensureFolder(m.id,mod+SUBFOLDER);
+}
+async function setupAndLoad(){
+  setStatus('Setting up OneDrive...');
+  try{
+    folderCache={};
+    const root=await ensureFolder('root','Nordic_QC3');rootFolderId=root.id;
+    try{const me=await graphRequest('/me?$select=mail,userPrincipalName');currentUserEmail=(me.mail||me.userPrincipalName||'').toLowerCase();}catch(e){}
+    document.getElementById('connect-btn').title=currentUserEmail;
+    await loadProject();
+  }catch(e){setStatus('OneDrive error: '+e.message);console.error(e);}
+}
+
+// ========== EXCEL: material lists (read) ==========
+async function sanFetch(url,opts){   // OneDrive answers 429/503 when busy: wait (Retry-After) and try again
+  for(let a=0;;a++){
+    if(a&&opts&&opts.headers)opts.headers.Authorization='Bearer '+await ensureToken();
+    const r=await fetch(url,opts);
+    if((r.status!==429&&r.status!==503)||a>=5)return r;
+    const ra=parseInt(r.headers.get('Retry-After')||'',10),wait=Math.min(120,ra>0?ra:5*2**a);
+    await new Promise(res=>setTimeout(res,wait*1000));
+  }
+}
+async function xlsBase(){
+  const cfg=SAN_PROJECTS[currentProject];if(!cfg)throw new Error('No Excel file set for this project');
+  const h={Authorization:'Bearer '+await ensureToken(),'Content-Type':'application/json'};
+  const f=await sanFetch(`${GRAPH_BASE}/me/drive/root:/${encPath(cfg.xlsx)}?$select=id`,{headers:h});
+  if(f.status===404){const e=new Error('Excel file not found: '+cfg.xlsx);e.notFound=true;throw e;}
+  if(!f.ok)throw new Error('Excel file '+f.status);
+  return {base:`${GRAPH_BASE}/me/drive/items/${(await f.json()).id}/workbook`,h};
+}
+async function xlsTable(b,name){
+  const r=await sanFetch(`${b.base}/tables('${name}')/range?$select=address,values`,{headers:b.h});
+  if(!r.ok)throw new Error(`Excel table ${name}: ${r.status}`);
+  const rg=await r.json();
+  const mA=/^(.*)!\$?([A-Z]+)\$?(\d+)/.exec(rg.address||'');if(!mA)throw new Error('address '+rg.address);
+  const hdr=rg.values[0].map(x=>String(x).trim());
+  return {sheet:mA[1].replace(/^'|'$/g,'').replace(/''/g,"'"),c0:colNum(mA[2]),r0:+mA[3],hdr,V:rg.values,col:n=>hdr.indexOf(n)};
+}
+function colNum(s){let n=0;for(const ch of s)n=n*26+ch.charCodeAt(0)-64;return n;}
+function colName(n){let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
+function xlsCacheKey(){return 'san_xls_v1_'+currentProject;}
+async function loadMaterials(){
+  try{
+    const b=await xlsBase();
+    const tm=await xlsTable(b,SAN_T.mat),tmo=await xlsTable(b,SAN_T.mod);
+    const need=['Materiālu tips','Nr.','Kategorija','Materiāls','Daudzums'];
+    need.forEach(n=>{if(tm.col(n)<0)throw new Error(`Excel: column "${n}" not found in ${SAN_T.mat}`);});
+    if(tmo.col('Modulis')<0||tmo.col('Materiālu tips')<0)throw new Error(`Excel: columns Modulis / Materiālu tips not found in ${SAN_T.mod}`);
+    const g=(row,n)=>{const i=tm.col(n);return i<0?'':row[i];};
+    const mats={};
+    for(let r=1;r<tm.V.length;r++){const row=tm.V[r];
+      const t=String(g(row,'Materiālu tips')).trim(),nr=Number(g(row,'Nr.'));if(!t||!nr)continue;
+      if(/^n[eē]$/i.test(String(g(row,'Aktīvs')).trim()))continue;
+      (mats[t]=mats[t]||[]).push({nr,cat:String(g(row,'Kategorija')),name:String(g(row,'Materiāls')),spec:String(g(row,'Specifikācija')),
+        manuf:String(g(row,'Ražotājs')),code:String(g(row,'Artikuls')),unit:String(g(row,'Mērv.')),qty:Number(g(row,'Daudzums'))||1});}
+    Object.values(mats).forEach(a=>a.sort((x,y)=>x.nr-y.nr));
+    const modType={};
+    for(let r=1;r<tmo.V.length;r++){const m=String(tmo.V[r][tmo.col('Modulis')]).trim(),t=String(tmo.V[r][tmo.col('Materiālu tips')]).trim();if(m)modType[m]=t;}
+    xls={mats,modType,loadedAt:Date.now(),error:''};
+    try{localStorage.setItem(xlsCacheKey(),JSON.stringify(xls));}catch(e){}
+  }catch(e){
+    console.warn('materials',e);
+    try{const c=JSON.parse(localStorage.getItem(xlsCacheKey())||'null');if(c)xls=c;}catch(_){}
+    xls=Object.assign(xls||{mats:{},modType:{}},{error:e.message});
+  }
+}
+function modTypeOf(mod){return (xls&&xls.modType&&xls.modType[mod])||'';}
+function itemsOf(mod){const t=modTypeOf(mod);return (t&&xls&&xls.mats[t])||[];}
+
+// ========== LOAD module files (one request per 20 modules; download only changed files) ==========
+function cacheKey(p){return 'san_v1_'+(p||currentProject);}
+// the list of modules with unsaved taps is kept too, so a reload without internet does not lose them
+function saveCache(){try{localStorage.setItem(cacheKey(),JSON.stringify(modData[currentProject]||{}));localStorage.setItem(cacheKey()+'_dirty',JSON.stringify(dirtyMods));}catch(e){}}
+function loadCache(){
+  try{const r=localStorage.getItem(cacheKey());if(r){modData[currentProject]=JSON.parse(r);}}catch(e){}
+  try{const dm=JSON.parse(localStorage.getItem(cacheKey()+'_dirty')||'{}');Object.keys(dm).forEach(m=>{if(modData[currentProject]&&modData[currentProject][m])dirtyMods[m]=true;});}catch(e){}
+  try{const c=JSON.parse(localStorage.getItem(xlsCacheKey())||'null');if(c)xls=c;}catch(e){}
+}
+let loading=false,reloadQueued=false,lastSync=0;
+async function loadProject(){
+  if(!rootFolderId)return;
+  if(loading){reloadQueued=true;return;}
+  loading=true;reloadQueued=false;
+  const pk=currentProject;
+  try{
+    setStatus('Reading material lists from Excel...');
+    await loadMaterials();
+    setStatus('Syncing with OneDrive...');
+    const mods=PROJECTS[pk].modules,old=modData[pk]||{},lists={};
+    for(let i=0;i<mods.length;i+=20){
+      const chunk=mods.slice(i,i+20);
+      const reqs=chunk.map((m,j)=>({id:String(j),method:'GET',url:`/me/drive/root:/${encPath(modDir(m))}:/children?$select=id,name,eTag,file,parentReference&$top=200`}));
+      let resps;
+      try{resps=(await graphRequest('/$batch',{method:'POST',body:JSON.stringify({requests:reqs})})).responses;}
+      catch(e){resps=await Promise.all(reqs.map(r=>graphRequest(r.url).then(b=>({id:r.id,status:200,body:b})).catch(err=>({id:r.id,status:err.status||500}))));}
+      resps.forEach(r=>{const m=chunk[+r.id];if(r.status===200)lists[m]=r.body.value||[];else if(r.status!==404)lists[m]={error:r.status};});
+      setStatus(`Syncing with OneDrive... ${Math.min(i+20,mods.length)}/${mods.length}`);
+    }
+    const fresh={};let failed=0;
+    const getJson=async(it)=>{const t=await graphRequest(`/me/drive/items/${it.id}/content`);return typeof t==='string'?JSON.parse(t.replace(/^﻿/,'')):t;};
+    await Promise.all(mods.map(async m=>{
+      const ls=lists[m];if(!ls)return;
+      if(ls.error){if(old[m])fresh[m]=old[m];failed++;return;}
+      const it=ls.find(x=>x.file&&x.name===jsonName(m));if(!it)return;
+      const o=old[m];
+      try{fresh[m]=(o&&o.eTag===it.eTag&&o.data)?o:{folderId:it.parentReference&&it.parentReference.id,fileId:it.id,eTag:it.eTag,data:await getJson(it)};}
+      catch(err){failed++;if(o)fresh[m]=o;}
+    }));
+    if(pk!==currentProject){loading=false;loadProject();return;}
+    Object.keys(dirtyMods).forEach(m=>{if(old[m])fresh[m]=old[m];});   // unsaved taps win over the server copy
+    opqFix(fresh);   // JSON saved before its photos were uploaded: use the real ids
+    modData[pk]=fresh;saveCache();lastSync=Date.now();
+    if(Object.keys(dirtyMods).length){clearTimeout(saveTimer);saveTimer=setTimeout(saveAll,500);}   // taps kept from before a reload / without internet
+    setStatus((xls&&xls.error?'⚠ Excel: '+xls.error+' · ':'')+(failed?`Loaded — ${failed} module(s) could not be read`:'Loaded ✓'));
+    if(cur)renderModule();else renderOverview();
+    syncSchedule();
+  }catch(e){setStatus('Load error: '+e.message);console.error(e);}
+  loading=false;
+  if(reloadQueued||pk!==currentProject){reloadQueued=false;loadProject();}
+}
+async function forceRefresh(){try{localStorage.removeItem(cacheKey());}catch(e){}if(!Object.keys(dirtyMods).length)modData[currentProject]={};renderOverview();await loadProject();}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&msConnected&&!isModuleOpen()&&Date.now()-lastSync>120000)loadProject();});
+
+// ========== PROJECT ==========
+function fillProjectSelect(){
+  const s=document.getElementById('project-sel'),ks=Object.keys(SAN_PROJECTS).filter(k=>PROJECTS[k]);
+  s.innerHTML=ks.map(k=>`<option value="${k}">${esc(PROJECTS[k].label)}</option>`).join('');
+  if(!ks.includes(currentProject))currentProject=ks[0];
+  s.value=currentProject;
+}
+function onProjectChange(){
+  currentProject=document.getElementById('project-sel').value;folderCache={};modData[currentProject]=modData[currentProject]||{};
+  loadCache();goOverview();if(msConnected)loadProject();
+}
+
+// ========== MODULE DATA ==========
+function emptyModule(mod){return {form:'Santehnika',system:'Plumbing and Sanitary Fixtures',project:currentProject,module:mod,type:modTypeOf(mod),
+  items:{},module_photos:[],handed_over:null,history:[],saved_at:null};}
+function modEntry(mod){const pd=modData[currentProject]=modData[currentProject]||{};return pd[mod]||(pd[mod]={folderId:null,fileId:null,eTag:null,data:null});}
+function modDataOf(mod){const e=modEntry(mod);if(!e.data)e.data=emptyModule(mod);return e.data;}
+function modSummary(mod){
+  const list=itemsOf(mod),d=(modData[currentProject]||{})[mod],items=(d&&d.data&&d.data.items)||{};
+  let ok=0,miss=0,dmg=0;
+  list.forEach(m=>{const s=(items[m.nr]||{}).status;if(s==='installed')ok++;else if(s==='missing')miss++;else if(s==='damaged')dmg++;});
+  return {n:list.length,ok,miss,dmg,open:list.length-ok-miss-dmg,ho:d&&d.data&&d.data.handed_over};
+}
+
+// ========== OVERVIEW (wet modules by block) ==========
+function modOpenFromSearch(m){openModule(m);}
+function renderOverview(){
+  const w=document.getElementById('ov-wrap'),cfg=proj();
+  renderModTools('mod-tools');
+  const msg=document.getElementById('ov-msg');
+  msg.innerHTML=xls&&xls.error?`<div class="err-box">⚠ Excel: ${esc(xls.error)}${xls.loadedAt?' — showing the material lists saved on this device.':''}</div>`:'';
+  const card=m=>{
+    const s=modSummary(m),t=modTypeOf(m),info=modInfoText(cfg,m);
+    if(!s.n)return `<div class="mod-card none" data-fmod="${esc(m)}"><div class="mc-t">${esc(m)}</div><div class="mc-s">${esc(info)}</div><div class="mc-s">No material list yet${t?' (type '+esc(t)+')':''}</div></div>`;
+    const cls=(s.miss||s.dmg)?'bad':s.ok===s.n?'all':s.ok?'part':'';
+    return `<div class="mod-card ${cls}" data-fmod="${esc(m)}" onclick="openModule('${esc(m)}')"><div class="mc-t"><span>${esc(m)}</span>${s.ho?`<span class="chip ho">Handed over ${fmtD(s.ho.date).slice(0,5)}</span>`:''}</div>
+      <div class="mc-s">${esc(info)}${t&&!info.startsWith(t+' ')?' · list '+esc(t):''}</div>
+      <div class="mc-s"><b>${s.ok}/${s.n}</b> installed${s.miss?` · <span style="color:#9a5a00;font-weight:700">${s.miss} missing</span>`:''}${s.dmg?` · <span style="color:#c62828;font-weight:700">${s.dmg} damaged</span>`:''}</div>
+      <div class="mod-bar"><div style="width:${Math.round(100*s.ok/s.n)}%"></div></div></div>`;
+  };
+  const any=Object.keys(modData[currentProject]||{}).length||(xls&&Object.keys(xls.mats||{}).length);
+  w.innerHTML=(!msConnected&&!any?'<p style="color:#999;font-size:13px;padding:20px 0;">Connect OneDrive to load data.</p>':'')+
+    projGroups(cfg).map((g,ix)=>(g.name?`<div class="blk-head" data-blkhead="${esc(g.name)}">${blockTitle(cfg,g,ix)}</div>`:'')+
+      `<div class="mod-list" style="margin:8px 0 14px">${g.modules.map(card).join('')}</div>`).join('');
+  applyModFilter();
+}
+
+// ========== MODULE (material list) ==========
+function openModule(mod){
+  if(!itemsOf(mod).length){alert(`${mod}: no material list for type "${modTypeOf(mod)||'?'}" yet.\nAnete adds it in the Excel file (sheet Materiāli).`);return;}
+  cur={mod};showView('module');renderModule();history.pushState({v:'module'},'','');
+}
+function performer(){try{return localStorage.getItem('san_performer')||'';}catch(e){return '';}}
+function setPerformer(v){try{localStorage.setItem('san_performer',v);}catch(e){}renderModule();}
+function needPerformer(){
+  if(performer())return false;
+  const w=document.getElementById('who');if(w){w.classList.add('need');w.scrollIntoView({behavior:'smooth',block:'center'});}
+  showToast('Choose your name first');return true;
+}
+function renderModule(){
+  if(!cur)return;
+  const mod=cur.mod,c=document.getElementById('module-content'),list=itemsOf(mod),d=((modData[currentProject]||{})[mod]||{}).data;
+  const items=(d&&d.items)||{},s=modSummary(mod),who=performer(),ho=d&&d.handed_over;
+  const y=window.scrollY;
+  let lastCat='';
+  const rows=list.map(m=>{
+    const it=items[m.nr]||{},st=it.status||'',built=it.built==null?(st==='installed'?m.qty:0):it.built;
+    const head=m.cat!==lastCat?`<div class="cat-head">${esc(m.cat)}</div>`:'';lastCat=m.cat;
+    const ph=(it.photos||[]);
+    return head+`<div class="it ${st}" id="it-${m.nr}">
+      <div class="it-top"><div class="it-nr">${m.nr}</div>
+        <div class="it-txt"><div class="it-name">${esc(m.name)}</div>
+          <div class="it-spec">${esc([m.spec,m.manuf,m.code].filter(Boolean).join(' · '))}</div></div>
+        <div class="it-qty">${m.qty} ${esc(m.unit||'pcs')}</div></div>
+      <div class="st-btns">${Object.keys(ST).map(k=>`<button class="st-btn ${k}${st===k?' on':''}" onclick="tapStatus(${m.nr},'${k}')">${ST[k].b}</button>`).join('')}</div>
+      ${m.qty>1?`<div class="qty-row">Installed: <button onclick="tapBuilt(${m.nr},-1)">−</button><b>${built} / ${m.qty}</b><button onclick="tapBuilt(${m.nr},1)">+</button></div>`:''}
+      <div class="it-bottom"><input type="text" placeholder="Comment (missing / damaged …)" value="${esc(it.comment||'')}" onchange="setComment(${m.nr},this.value)"/>
+        <button class="ph-btn" title="Photo" onclick="openPhotoModal(${m.nr})">📷</button></div>
+      ${ph.length?`<div class="ph-row">${photoThumbs(ph,m.nr)}</div>`:''}
+      ${it.at?`<div class="it-meta">${st?ST[st].l:'Not marked'} · ${esc(it.by||'')} · ${fmtDT(it.at)}</div>`:''}
+    </div>`;
+  }).join('');
+  const mph=(d&&d.module_photos)||[];
+  c.innerHTML=`<div class="form-card"><h3>🚿 ${esc(mod)} <span style="font-weight:400;color:#666;font-size:12px">${esc(modInfoText(proj(),mod))} · list ${esc(modTypeOf(mod))}</span>
+      <span class="save-ind" id="save-ind"></span></h3>
+    <div class="who" id="who"><label>Performed by</label>
+      <select onchange="setPerformer(this.value)"><option value="">— choose your name —</option>${PERFORMERS.map(p=>`<option${p===who?' selected':''}>${esc(p)}</option>`).join('')}</select></div>
+    <div class="sum-line"><b>${s.ok}/${s.n}</b> installed${s.miss?` · <b style="color:#9a5a00">${s.miss}</b> missing`:''}${s.dmg?` · <b style="color:#c62828">${s.dmg}</b> damaged`:''}${s.open?` · ${s.open} not marked`:''}</div>
+    <div class="mod-bar"><div style="width:${s.n?Math.round(100*s.ok/s.n):0}%"></div></div>
+    ${rows}</div>
+  <div class="form-card"><h3>📷 Module photos</h3>
+    <div class="ph-row">${photoThumbs(mph,0)}<button class="ph-btn" style="width:84px;height:63px" onclick="openPhotoModal(0)">📷</button></div></div>
+  <div class="form-card"><h3>📦 Hand over module</h3>
+    <div class="ho-box">${ho?`<div class="t">Handed over <b>${fmtD(ho.date)}</b>${ho.by?' by '+esc(ho.by):''}. Everything not installed is on the list <b>„Pārceļas uz objektu”</b> in Excel.</div>
+      <button class="btn-secondary" onclick="undoHandOver()">Cancel hand-over</button>`
+     :`<div class="t">When the module leaves the plumbers, press <b>Hand over</b>: everything not installed goes to the list <b>„Pārceļas uz objektu”</b> (to take to the site).</div>
+      <button class="btn-primary" onclick="handOver()">Hand over module</button>`}</div></div>`;
+  window.scrollTo(0,y);
+  c.querySelectorAll('img[data-pid]').forEach(img=>loadThumb(img,img.dataset.pid));
+  showSaveState();
+}
+function photoThumbs(ph,nr){
+  return ph.map((p,i)=>`<div class="photo-thumb" onclick="openPhoto('${p.id||''}')">${p.id?`<img data-pid="${p.id}" alt=""/>`:`<img src="${p.preview||''}" alt=""/><div class="up">${p.failed?'Failed':'Saving…'}</div>`}
+    ${opqIsPending(p.id)?'<div class="up" style="inset:auto 0 0 0;background:rgba(255,241,214,.92);color:#7a4b00;font-size:10px;padding:1px">⏳ on tablet</div>':''}
+    ${p.id?`<button class="rm" onclick="event.stopPropagation();removePhoto(${nr},${i})">✕</button>`:''}</div>`).join('');
+}
+
+// ========== TAPS (each change is saved at once) ==========
+function itemDef(mod,nr){return itemsOf(mod).find(m=>m.nr===nr);}
+function logChange(d,nr,it){d.history.push({at:it.at,by:it.by,nr,status:it.status||'',built:it.built,comment:it.comment||''});}
+function tapStatus(nr,k){
+  if(!cur||needPerformer())return;
+  const mod=cur.mod,def=itemDef(mod,nr),d=modDataOf(mod),it=d.items[nr]=d.items[nr]||{};
+  if(it.status===k){it.status='';it.built=k==='installed'?0:(it.built||0);}   // tap again = clear
+  else{it.status=k;it.built=k==='installed'?def.qty:(def.qty>1?Math.min(it.built||0,def.qty-1):0);}
+  it.by=performer();it.at=nowLocal();logChange(d,nr,it);
+  markDirty(mod);renderModule();
+}
+function tapBuilt(nr,delta){
+  if(!cur||needPerformer())return;
+  const mod=cur.mod,def=itemDef(mod,nr),d=modDataOf(mod),it=d.items[nr]=d.items[nr]||{};
+  const was=it.built==null?(it.status==='installed'?def.qty:0):it.built;
+  it.built=Math.max(0,Math.min(def.qty,was+delta));
+  if(it.built===def.qty)it.status='installed';else if(it.status==='installed')it.status='missing';
+  it.by=performer();it.at=nowLocal();logChange(d,nr,it);
+  markDirty(mod);renderModule();
+}
+function setComment(nr,v){
+  if(!cur)return;
+  const mod=cur.mod,d=modDataOf(mod),it=d.items[nr]=d.items[nr]||{};
+  if((it.comment||'')===v.trim())return;
+  it.comment=v.trim();it.by=performer()||it.by||'';it.at=nowLocal();logChange(d,nr,it);
+  markDirty(mod);renderModule();
+}
+function handOver(){
+  if(!cur||needPerformer())return;
+  const mod=cur.mod,s=modSummary(mod),left=s.n-s.ok;
+  showModal('Hand over '+mod+'?',left?`<b>${left}</b> item(s) are not installed — they will go to the list „Pārceļas uz objektu”.`:'All items are installed.',[
+    {label:'Hand over',style:'primary',fn:()=>{const d=modDataOf(mod);d.handed_over={date:todayISO(),at:nowLocal(),by:performer()};
+      d.history.push({at:d.handed_over.at,by:d.handed_over.by,event:'handed_over'});markDirty(mod);renderModule();}},
+    {label:'Cancel',style:'plain'}]);
+}
+function undoHandOver(){
+  if(!cur)return;const mod=cur.mod;
+  showModal('Cancel hand-over?','The module goes back to "in work"; its items leave the list „Pārceļas uz objektu” (except Missing / Damaged).',[
+    {label:'Cancel hand-over',style:'danger',fn:()=>{const d=modDataOf(mod);d.history.push({at:nowLocal(),by:performer(),event:'hand_over_cancelled'});d.handed_over=null;markDirty(mod);renderModule();}},
+    {label:'Keep',style:'plain'}]);
+}
+
+// ========== SAVE (module JSON, If-Match; queued) ==========
+let dirtyMods={},saveTimer=null,saveBusy=false,saveErr='';
+function markDirty(mod){dirtyMods[mod]=true;saveCache();clearTimeout(saveTimer);saveTimer=setTimeout(saveAll,700);showSaveState();}
+function showSaveState(){
+  const el=document.getElementById('save-ind');if(!el)return;
+  const pend=Object.keys(dirtyMods).length;
+  el.className='save-ind '+(saveErr?'err':pend||saveBusy?'busy':'ok');
+  el.textContent=saveErr?'⚠ NOT saved — '+saveErr:pend||saveBusy?'Saving…':'✓ Saved';
+}
+async function moduleFolderFor(mod){const f=await moduleFolder(mod);return f;}
+async function writeModuleJson(mod){
+  const e=modEntry(mod),d=e.data;if(!d)return;
+  d.type=d.type||modTypeOf(mod);d.saved_at=new Date().toISOString();
+  opqFix(d);   // photos uploaded meanwhile: real OneDrive ids instead of "pending:"
+  const body=JSON.stringify(d,null,2),token=await ensureToken();
+  let res;
+  if(e.fileId){
+    res=await fetch(`${GRAPH_BASE}/me/drive/items/${e.fileId}/content`,{method:'PUT',
+      headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json',...(e.eTag?{'If-Match':e.eTag}:{})},body});
+    if(res.status===412){const er=new Error('changed on another device');er.conflict=true;throw er;}
+  }else{
+    const folder=await moduleFolderFor(mod);
+    res=await fetch(`${GRAPH_BASE}/me/drive/items/${folder.id}:/${encodeURIComponent(jsonName(mod))}:/content?@microsoft.graph.conflictBehavior=fail`,
+      {method:'PUT',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body});
+    if(res.status===409){const er=new Error('file already exists');er.conflict=true;throw er;}
+  }
+  if(!res.ok)throw new Error('Save '+res.status);
+  const it=await res.json();e.fileId=it.id;e.eTag=it.eTag;e.folderId=it.parentReference&&it.parentReference.id;
+}
+async function saveAll(){
+  if(saveBusy){clearTimeout(saveTimer);saveTimer=setTimeout(saveAll,700);return;}
+  if(!msConnected){saveErr='not connected';showSaveState();return;}
+  saveBusy=true;showSaveState();
+  try{
+    for(const mod of Object.keys(dirtyMods)){
+      delete dirtyMods[mod];
+      try{await writeModuleJson(mod);saveErr='';}
+      catch(e){
+        dirtyMods[mod]=true;saveErr=e.message;
+        if(e.conflict){saveBusy=false;showSaveState();
+          showModal('Saved on another device',`${mod} was changed somewhere else after it was loaded here.`,[
+            {label:'Load the other version (my last taps are lost)',style:'primary',fn:async()=>{delete dirtyMods[mod];saveErr='';const pd=modData[currentProject];if(pd)delete pd[mod];saveCache();await loadProject();}},
+            {label:'Overwrite with my version',style:'danger',fn:async()=>{modEntry(mod).eTag=null;saveErr='';await saveAll();}}]);
+          return;}
+        setTimeout(()=>{if(Object.keys(dirtyMods).length)saveAll();},15000);   // retry (tablet lost Wi-Fi …)
+        break;
+      }
+    }
+    saveCache();
+  }finally{saveBusy=false;showSaveState();}
+  if(!Object.keys(dirtyMods).length){setStatus('Saved ✓ '+new Date().toLocaleTimeString());syncSchedule();}
+  else setStatus('⚠ Not saved: '+saveErr+' — retrying');
+}
+
+// ========== EXCEL: mirror the latest state into SanUzskaite / SanModuli ==========
+// Never overwrites a value typed by hand: a cell is written only if it is empty or still holds what this app wrote last.
+let syncTimer=null,syncBusy=false,syncAgain=false,syncLastSig='';
+function syncSchedule(delay=4000){if(!msConnected)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncRun,delay);}
+function xlSerial(local){   // 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM[:SS]' (tablet local time) → Excel serial
+  const m=/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(local||'');if(!m)return '';
+  const v=(Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0))-Date.UTC(1899,11,30))/864e5;
+  return Math.round(v*1e6)/1e6;
+}
+function same(a,b){
+  if(a==null)a='';if(b==null)b='';
+  if(typeof a==='number'&&typeof b==='number')return Math.abs(a-b)<1e-5;
+  if(typeof a==='number'||typeof b==='number')return Number(a)===Number(b)&&String(a)!==''&&String(b)!=='';
+  return String(a).trim()===String(b).trim();
+}
+function syncDesired(){
+  const rows={},mods={},pd=modData[currentProject]||{};
+  Object.keys(pd).forEach(mod=>{
+    const d=pd[mod]&&pd[mod].data;if(!d)return;
+    const t=d.type||modTypeOf(mod);
+    Object.keys(d.items||{}).forEach(nr=>{const it=d.items[nr];
+      const lastPh=(it.photos||[]).filter(p=>p.webUrl).slice(-1)[0];
+      if(!it.status&&!it.built&&!it.comment&&!lastPh){rows[`${mod}|${t}|${nr}`]=['','','','','',''];return;}   // cleared → empty row
+      rows[`${mod}|${t}|${nr}`]=[it.status||it.built?(it.built??''):'',it.status?ST[it.status].lv:'',it.by||'',xlSerial(it.at),it.comment||'',lastPh?lastPh.webUrl:''];});
+    mods[mod]=d.handed_over?xlSerial(d.handed_over.date):'';
+  });
+  return {rows,mods};
+}
+async function syncRun(){
+  if(syncBusy){syncAgain=true;return;}
+  const want=syncDesired(),sig=JSON.stringify(want);if(sig===syncLastSig)return;
+  syncBusy=true;
+  try{
+    const b=await xlsBase();
+    const tu=await xlsTable(b,SAN_T.rows),tmo=await xlsTable(b,SAN_T.mod);
+    const ik=tu.col('Atslēga'),ci=XC_ROW.map(n=>tu.col(n));
+    if(ik<0||ci.some(i=>i<0))throw new Error(`Excel: ${SAN_T.rows} needs columns Atslēga, ${XC_ROW.join(', ')}`);
+    if(ci.some((i,j)=>j&&i!==ci[0]+j))throw new Error(`Excel: columns ${XC_ROW.join(', ')} must stay side by side`);
+    let mine={};try{mine=JSON.parse(localStorage.getItem('san_written')||'{}');}catch(e){}
+    const rowOf={};for(let r=1;r<tu.V.length;r++)rowOf[String(tu.V[r][ik]).trim()]=r;
+    const missing=[];let n=0,kept=0,busy=0;
+    const ws=s=>`${b.base}/worksheets('${encodeURIComponent(s.replace(/'/g,"''"))}')`;
+    for(const key of Object.keys(want.rows)){
+      const r=rowOf[key];if(r===undefined){missing.push(key);continue;}
+      const curV=ci.map(i=>tu.V[r][i]),newV=want.rows[key].slice();let change=false;
+      for(let j=0;j<XC_ROW.length;j++){
+        const mk=key+'|'+XC_ROW[j],empty=curV[j]===''||curV[j]==null;
+        if(same(curV[j],newV[j]))continue;
+        if(!(empty||(mk in mine&&same(mine[mk],curV[j])))){newV[j]=curV[j];kept++;continue;}   // typed by hand → keep
+        change=true;
+      }
+      if(!change)continue;
+      const addr=`${colName(tu.c0+ci[0])}${tu.r0+r}:${colName(tu.c0+ci[XC_ROW.length-1])}${tu.r0+r}`;
+      const w=await sanFetch(`${ws(tu.sheet)}/range(address='${addr}')`,{method:'PATCH',headers:b.h,body:JSON.stringify({values:[newV]})});
+      if(w.ok){XC_ROW.forEach((c,j)=>{if(newV[j]===want.rows[key][j])mine[key+'|'+c]=newV[j];});n++;}
+      else{if(w.status===429||w.status===503)busy++;console.warn('Excel write',key,w.status);}
+    }
+    const im=tmo.col('Modulis'),inod=tmo.col('Nodots');
+    if(im>=0&&inod>=0)for(const mod of Object.keys(want.mods)){
+      let r=-1;for(let i=1;i<tmo.V.length;i++)if(String(tmo.V[i][im]).trim()===mod){r=i;break;}
+      if(r<0)continue;
+      const curV=tmo.V[r][inod],v=want.mods[mod],mk='mod|'+mod+'|Nodots';
+      if(same(curV,v))continue;
+      if(!(curV===''||curV==null||(mk in mine&&same(mine[mk],curV)))){kept++;continue;}
+      const w=await sanFetch(`${ws(tmo.sheet)}/range(address='${colName(tmo.c0+inod)}${tmo.r0+r}')`,{method:'PATCH',headers:b.h,body:JSON.stringify({values:[[v]]})});
+      if(w.ok){mine[mk]=v;n++;}else if(w.status===429||w.status===503)busy++;
+    }
+    try{localStorage.setItem('san_written',JSON.stringify(mine));}catch(e){}
+    syncLastSig=busy?'':sig;
+    if(busy)setTimeout(()=>syncSchedule(0),120000);
+    const msg=[n?`Excel updated ✓ (${n})`:'',missing.length?`⚠ Excel: ${missing.length} row(s) missing (e.g. ${missing[0]}) — ask Claude to add rows`:'',kept?`${kept} cell(s) edited by hand kept`:''].filter(Boolean).join(' · ');
+    if(msg)setStatus(msg);
+    if(missing.length)console.warn('Excel rows missing',missing);
+  }catch(e){console.warn('Excel sync',e);setStatus('⚠ Excel not updated: '+e.message);}
+  finally{syncBusy=false;if(syncAgain){syncAgain=false;syncSchedule(1000);}}
+}
+
+// ========== PHOTOS (module or material row) ==========
+let photoSession=0,photoNr=0,photoSessionOpen=false;
+const thumbCache={};
+async function loadThumb(img,id){
+  try{
+    if(opqIsPending(id)){const u=await opqUrl(id);if(u)img.src=u;return;}   // still only on the tablet
+    if(!thumbCache[id]){
+      const token=await ensureToken();
+      const r=await fetch(`${GRAPH_BASE}/me/drive/items/${id}/thumbnails/0/medium/content`,{headers:{Authorization:`Bearer ${token}`}});
+      if(!r.ok)throw 0;thumbCache[id]=URL.createObjectURL(await r.blob());
+    }
+    img.src=thumbCache[id];
+  }catch(e){}
+}
+async function openPhoto(id){
+  if(!id)return;const lb=document.getElementById('lightbox'),im=document.getElementById('lightbox-img');
+  im.src=thumbCache[id]||'';lb.classList.add('open');history.pushState({v:'photo'},'','');
+  if(opqIsPending(id)){im.src=(await opqUrl(id))||'';return;}
+  try{const b=await graphBytes(id);im.src=URL.createObjectURL(new Blob([b],{type:'image/jpeg'}));}catch(e){}
+}
+function photoLabel(){if(!cur)return '';if(!photoNr)return 'module';const m=itemDef(cur.mod,photoNr);return m?`${m.nr}. ${m.name}`:'';}
+function showPhotoModal(){
+  const t=document.getElementById('photo-modal-title'),d=document.getElementById('photo-modal-done');
+  if(photoSession>0){t.textContent=`✓ ${photoSession} photo${photoSession>1?'s':''} added (${photoLabel()}) — take another?`;d.textContent='Done ✓';d.style.background='#e8f5ef';d.style.color='#1D9E75';d.style.fontWeight='700';}
+  else{t.textContent=`Add photo — ${photoLabel()}`;d.textContent='Cancel';d.style.background='#f5f5f5';d.style.color='#666';d.style.fontWeight='400';}
+  document.getElementById('photo-modal').style.display='flex';
+}
+function openPhotoModal(nr){if(needPerformer())return;photoNr=nr;photoSession=0;photoSessionOpen=true;showPhotoModal();}
+function photoModalChoose(t){document.getElementById('photo-modal').style.display='none';document.getElementById(t==='camera'?'camera-input':'file-input').click();}
+function closePhotoModal(){photoSessionOpen=false;photoSession=0;document.getElementById('photo-modal').style.display='none';}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&photoSessionOpen)setTimeout(()=>{if(photoSessionOpen)showPhotoModal();},300);});
+async function shrinkImage(file,max=1600){
+  const url=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});
+    const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));
+  }finally{URL.revokeObjectURL(url);}
+}
+function photoList(d,nr){if(!nr)return d.module_photos=d.module_photos||[];const it=d.items[nr]=d.items[nr]||{};return it.photos=it.photos||[];}
+async function onPhotoFiles(e){
+  const files=[...e.target.files];e.target.value='';
+  if(!files.length||!cur)return;
+  const mod=cur.mod,nr=photoNr,d=modDataOf(mod),def=nr?itemDef(mod,nr):null;
+  photoSession+=files.length;if(photoSessionOpen)showPhotoModal();
+  for(const f of files){
+    const ph={id:null,preview:URL.createObjectURL(f),name:''};
+    photoList(d,nr).push(ph);if(cur&&cur.mod===mod)renderModule();
+    photoUploadsInFlight++;
+    try{
+      // stored on the tablet first (OFFLINE PHOTOS); it goes to {module} Santehnika/Photos when there is internet
+      const q=await opqAdd(f,{app:'Plumbing',project:currentProject,module:mod,label:nr?`${nr}. ${def?def.name:''}`:'module',
+        folder:modDir(mod)+'/Photos',jsonDir:modDir(mod),base:safeName(`${mod}_${nr?nr+'_'+(def?def.name:''):'module'}`)});
+      URL.revokeObjectURL(ph.preview);
+      ph.id=q.id;ph.name=q.name;ph.webUrl='';ph.taken_at=nowLocal();ph.by=performer();delete ph.preview;
+      d.history.push({at:ph.taken_at,by:ph.by,nr,event:'photo',name:ph.name});
+      markDirty(mod);
+    }catch(err){const l=photoList(d,nr);l.splice(l.indexOf(ph),1);setStatus('⚠ Photo not stored: '+err.message);alert('Photo was NOT stored on the tablet: '+err.message);}
+    finally{photoUploadsInFlight--;}
+    if(cur&&cur.mod===mod)renderModule();
+  }
+}
+async function removePhoto(nr,i){
+  if(!cur||!confirm('Remove this photo?'))return;
+  const mod=cur.mod,d=modDataOf(mod),l=photoList(d,nr),p=l[i];l.splice(i,1);
+  d.history.push({at:nowLocal(),by:performer(),nr,event:'photo_removed',name:p&&p.name});markDirty(mod);renderModule();
+  if(p&&opqIsPending(p.id)){opqDiscard(p.id);return;}   // not uploaded yet → it will go to Photos/VECS
+  // the photo file is not deleted — it is moved to Photos/VECS
+  if(p&&p.id)try{const folder=await moduleFolder(mod),ph=await ensureFolder(folder.id,'Photos'),v=await ensureFolder(ph.id,'VECS');
+    await graphRequest(`/me/drive/items/${p.id}`,{method:'PATCH',body:JSON.stringify({parentReference:{id:v.id}})});}catch(e){console.warn(e);}
+}
+document.getElementById('camera-input').addEventListener('change',onPhotoFiles);
+document.getElementById('file-input').addEventListener('change',onPhotoFiles);
+
+// ========== MODULE BLOCKS + SEARCH (large projects, e.g. GER Oldenburg) ==========
+// A project with `groups` is shown block by block; a search box and block buttons filter the list.
+var modFilter=modFilter||{q:'',blk:'',proj:''};   // var: the overview can be drawn before this line runs
+function projGroups(cfg){return cfg.groups||[{name:'',modules:cfg.modules}];}
+function modInfoText(cfg,m){return (cfg.info&&cfg.info[m])||'';}
+function modNormQ(s){return String(s||'').toLowerCase().replace(/[\s\-_.·]/g,'');}
+function modBlockOf(cfg,m){if(!cfg.groups)return '';const g=cfg.groups.find(g=>g.modules.includes(m));return g?g.name:'';}
+// OneDrive: in a project with blocks each module folder is inside its block folder, numbered in production order
+// (GER_Oldenburg_QC/1 Block B1/OLB 007-1/…). Projects without blocks: GER_Chimney Street_QC/CS 0-1/…
+function modBlockFolder(cfg,m){if(!cfg||!cfg.groups)return '';const i=cfg.groups.findIndex(g=>g.modules.includes(m));return i<0?'':`${i+1} Block ${cfg.groups[i].name}`;}
+function modFolderPath(cfg,m){const b=modBlockFolder(cfg,m);return b?b+'/'+m:m;}
+function modVisible(cfg,m){
+  if(!modFilter)modFilter={q:'',blk:'',proj:''};
+  const words=String(modFilter.q||'').split(/\s+/).map(modNormQ).filter(Boolean);
+  if(!words.length)return !modFilter.blk||modBlockOf(cfg,m)===modFilter.blk;   // a search looks in all blocks
+  const hay=modNormQ(m+' '+modInfoText(cfg,m)+' '+((cfg.oldId&&cfg.oldId[m])||''));
+  return words.every(w=>hay.includes(w));   // every word must match, e.g. "2.OG A5"
+}
+function blockTitle(cfg,g,ix){
+  const n=['1st','2nd','3rd','4th','5th','6th'][ix]||((ix+1)+'th');
+  return `Block ${g.name} <span class="blk-sub">· ${n} in production · ${g.modules.length} modules</span>`;
+}
+// Block shown when the project opens: the one last chosen on this device, or else the project's `activeBlock`
+// (the block now in production). When `activeBlock` is changed in the code, every device switches to the new block.
+function modStartBlk(p){
+  const cfg=PROJECTS[p]||{},act=cfg.activeBlock||'';
+  try{const s=JSON.parse(localStorage.getItem('modBlk_'+p)||'null');
+    if(s&&s.active===act&&(s.blk===''||(cfg.groups||[]).some(g=>g.name===s.blk)))return s.blk;}catch(e){}
+  return act;
+}
+function modSetBlk(b){
+  modFilter.blk=b;
+  try{localStorage.setItem('modBlk_'+currentProject,JSON.stringify({blk:b,active:(PROJECTS[currentProject]||{}).activeBlock||''}));}catch(e){}
+  applyModFilter();
+}
+// search box + block buttons, drawn once per project (so typing keeps focus)
+function renderModTools(id){
+  const el=document.getElementById(id);if(!el)return;
+  const cfg=PROJECTS[currentProject];
+  if(!modFilter)modFilter={q:'',blk:'',proj:''};
+  if(modFilter.proj!==currentProject){modFilter={q:'',blk:modStartBlk(currentProject),proj:currentProject};el.dataset.proj='';}
+  if(!cfg.groups){el.innerHTML='';el.style.display='none';return;}
+  el.style.display='';
+  if(el.dataset.proj===currentProject){applyModFilter();return;}
+  el.dataset.proj=currentProject;
+  el.innerHTML=`<input type="search" class="mod-q" id="mod-q" autocomplete="off" placeholder="🔍 Find module — e.g. 007-1, 2.OG, A5" oninput="modFilter.q=this.value;applyModFilter()" onkeydown="if(event.key==='Enter')modOpenFirst()">
+    <div class="blk-chips">${['',...cfg.groups.map(g=>g.name)].map(b=>`<button type="button" class="blk-chip" data-b="${b}" onclick="modSetBlk('${b}')">${b?'Block '+b:'All'}</button>`).join('')}</div>
+    <span class="mod-q-count" id="mod-q-count"></span>`;
+  applyModFilter();
+}
+function applyModFilter(){
+  const cfg=PROJECTS[currentProject];if(!cfg)return;
+  let n=0;
+  document.querySelectorAll('[data-fmod]').forEach(el=>{const v=modVisible(cfg,el.dataset.fmod);el.classList.toggle('fhide',!v);if(v)n++;});
+  document.querySelectorAll('[data-blkhead]').forEach(el=>{
+    const g=(cfg.groups||[]).find(g=>g.name===el.dataset.blkhead);
+    el.classList.toggle('fhide',!(g&&g.modules.some(m=>modVisible(cfg,m))));
+  });
+  document.querySelectorAll('.blk-chip').forEach(c=>c.classList.toggle('on',c.dataset.b===modFilter.blk));
+  const cnt=document.getElementById('mod-q-count');
+  if(cnt)cnt.textContent=(modFilter.q||modFilter.blk)?`${n} of ${cfg.modules.length}`:`${cfg.modules.length} modules`;
+}
+// Enter in the search box opens the only / first match
+function modOpenFirst(){
+  const cfg=PROJECTS[currentProject];
+  const m=cfg.modules.find(m=>modVisible(cfg,m));
+  if(m&&typeof modOpenFromSearch==='function')modOpenFromSearch(m);
+}
+// <select> with one group per block
+function fillModuleSelect(sel,cfg,first){
+  sel.innerHTML=first||'';
+  projGroups(cfg).forEach((g,ix)=>{
+    const parent=g.name?Object.assign(document.createElement('optgroup'),{label:`Block ${g.name} (${g.modules.length})`}):sel;
+    g.modules.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n+(modInfoText(cfg,n)?'  ·  '+modInfoText(cfg,n):'');parent.appendChild(o);});
+    if(parent!==sel)sel.appendChild(parent);
+  });
+}
+// ========== OFFLINE PHOTOS (same code in QC-3, HVAC, QC-2, QC-1 and Plumbing apps) ==========
+// Every new photo is first stored on the tablet (IndexedDB "nh_offline_photos" — one store for all apps of this site),
+// shown at once from there, and sent to OneDrive one by one when there is internet (on start, "online", when the page
+// is shown again, every 45 s while photos wait). Until then the photo's place in the data holds "pending:<id>".
+// After a confirmed upload (OneDrive returned the file id) that is replaced by the real id: in the open app
+// (window.opqOnResolved), in other open apps (BroadcastChannel) and in the *.json files already saved in the photo's
+// data folder (jsonDir). The local copy is removed only after the upload is confirmed and two scans (≥ 60 s apart)
+// found no saved JSON still pointing to "pending:<id>". The file name is fixed when the photo is taken and the upload
+// uses conflictBehavior=fail: if the file is already there (the answer was lost), its id is taken → no duplicates.
+// Apps provide: ensureToken(), GRAPH_BASE; optional window.opqOnResolved(map,files) and handleConnect(); they call opqStart(account).
+// account = which sign-in uploads the photo: 'hvac' (HVAC, QC-2, QC-1, Plumbing share it) or 'qc3' (QC-3 has its own) —
+// an app sends only photos of its own sign-in, so a photo never goes to the OneDrive of another account.
+const OPQ_DB='nh_offline_photos',OPQ_PREFIX='pending:',OPQ_MAX_PX=1600,OPQ_QUALITY=0.85,OPQ_TICK=45000,OPQ_KEEP_MS=60000,OPQ_RESOLVED_DAYS=60;
+let opqAcctId='hvac',opqDbP=null,opqBusy=false,opqTimer=null,opqResolved={},opqUrls={},opqPathIds={},opqShownN=0,opqDoneTimer=null;
+let opqState={n:0,err:0,login:false,offline:false,sending:0};
+const opqChan=('BroadcastChannel' in window)?new BroadcastChannel('nh_offline_photos'):null;
+function opqIsPending(id){return typeof id==='string'&&id.startsWith(OPQ_PREFIX);}
+function opqOpen(){
+  if(!opqDbP)opqDbP=new Promise((res,rej)=>{
+    const r=indexedDB.open(OPQ_DB,1);
+    r.onupgradeneeded=()=>{const db=r.result;
+      if(!db.objectStoreNames.contains('photos'))db.createObjectStore('photos',{keyPath:'id'});
+      if(!db.objectStoreNames.contains('resolved'))db.createObjectStore('resolved',{keyPath:'token'});};
+    r.onsuccess=()=>res(r.result);r.onerror=()=>{opqDbP=null;rej(r.error);};
+  });
+  return opqDbP;
+}
+async function opqTx(store,mode,fn){
+  const db=await opqOpen();
+  return new Promise((res,rej)=>{const t=db.transaction(store,mode),s=t.objectStore(store);let out;const r=fn(s);
+    if(r)r.onsuccess=()=>{out=r.result;};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error||new Error('IndexedDB aborted'));});
+}
+const opqGet=id=>opqTx('photos','readonly',s=>s.get(id));
+const opqPut=rec=>opqTx('photos','readwrite',s=>s.put(rec));
+const opqDel=id=>opqTx('photos','readwrite',s=>s.delete(id));
+const opqAllAny=()=>opqTx('photos','readonly',s=>s.getAll());
+const opqAll=async()=>((await opqAllAny())||[]).filter(r=>(r.acct||'hvac')===opqAcctId);   // only this sign-in's photos
+async function opqLoadResolved(){
+  try{const all=await opqTx('resolved','readonly',s=>s.getAll())||[],old=Date.now()-OPQ_RESOLVED_DAYS*864e5;
+    for(const r of all){if(r.at<old){opqTx('resolved','readwrite',s=>s.delete(r.token)).catch(()=>{});continue;}opqResolved[r.token]={id:r.driveId,webUrl:r.webUrl||'',name:r.name||''};}
+  }catch(e){}
+}
+// Replace every "pending:<id>" that is already uploaded (and given tokens) inside an object, in place. Returns the count.
+function opqDeepReplace(o,map){
+  let n=0;
+  const walk=x=>{
+    if(Array.isArray(x)){for(let i=0;i<x.length;i++){const v=x[i];if(opqIsPending(v)&&map[v]){x[i]=map[v].id;n++;}else if(v&&typeof v==='object')walk(v);}return;}
+    if(!x||typeof x!=='object')return;
+    if(opqIsPending(x.id)&&map[x.id]){const m=map[x.id];x.id=m.id;if(m.webUrl&&!x.webUrl)x.webUrl=m.webUrl;if(m.name)x.name=m.name;delete x.pending;n++;}
+    for(const k of Object.keys(x)){const v=x[k];if(opqIsPending(v)&&map[v]){x[k]=map[v].id;n++;}else if(v&&typeof v==='object')walk(v);}
+  };
+  walk(o);return n;
+}
+// Apps call this on their data before saving and after loading: known uploads replace their "pending:" ids
+function opqFix(o){return Object.keys(opqResolved).length?opqDeepReplace(o,opqResolved):0;}
+function opqShrink(file){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{try{const s=Math.min(1,OPQ_MAX_PX/Math.max(img.naturalWidth,img.naturalHeight));
+      const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      c.toBlob(b=>b?res(b):rej(new Error('JPEG failed')),'image/jpeg',OPQ_QUALITY);}catch(e){URL.revokeObjectURL(url);rej(e);}};
+    img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('Not an image'));};
+    img.src=url;
+  });
+}
+// Store a new photo. o = {app, project, module, label, folder: OneDrive path from the drive root (e.g. "Nordic_QC3/…/Photos"),
+// jsonDir: OneDrive path of the folder whose *.json may hold the reference, base: file name without ending, shrunk: true if already ≤1600 px}.
+// Returns {id:"pending:…", name, url (local picture for the screen)}. Throws only if the tablet cannot store it.
+async function opqAdd(file,o){
+  const blob=o.shrunk?file:await opqShrink(file).catch(()=>file);   // a picture the browser cannot open is kept as it is
+  const key=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const id=OPQ_PREFIX+key,name=`${o.base}_${Date.now()}_${key.slice(-5)}.jpg`;
+  await opqPut({id,acct:opqAcctId,app:o.app||'',project:o.project||'',module:o.module||'',label:o.label||'',folder:o.folder,jsonDir:o.jsonDir||'',
+    name,blob,created:new Date().toISOString(),status:'waiting',tries:0,error:'',driveId:null,webUrl:'',uploadedAt:0,scans:0,lastScan:0,discarded:false});
+  opqUrls[id]=URL.createObjectURL(blob);
+  opqPersist();opqKick(300);opqRefresh();
+  return {id,name,url:opqUrls[id]};
+}
+async function opqUrl(id){
+  if(!opqIsPending(id))return null;if(opqUrls[id])return opqUrls[id];
+  try{const r=await opqGet(id);if(r&&r.blob){opqUrls[id]=URL.createObjectURL(r.blob);return opqUrls[id];}}catch(e){}
+  return null;
+}
+async function opqBlob(id){try{const r=await opqGet(id);return r&&r.blob||null;}catch(e){return null;}}
+async function opqDataUrl(id){const b=await opqBlob(id);if(!b)return null;return new Promise(res=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>res(null);fr.readAsDataURL(b);});}
+// The user removed a photo that is still waiting: it is not deleted — it goes to the VECS folder next to the target.
+async function opqDiscard(id){
+  try{const r=await opqGet(id);if(!r)return;r.discarded=true;r.jsonDir='';await opqPut(r);opqKick(500);opqRefresh();}catch(e){console.warn('offline photos',e);}
+}
+function opqPersist(){try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(p=>p||navigator.storage.persist()).catch(()=>{});}catch(e){}}
+function opqIsNet(e){return e instanceof TypeError||/failed to fetch|networkerror|load failed|network/i.test(String(e&&e.message));}
+function opqIsAuth(e){return /invalid_grant|AADSTS|no refresh token|interaction_required|login_required/i.test(String(e&&e.message));}
+async function opqFetch(url,opts={},retry=0){
+  const token=await ensureToken();
+  const r=await fetch(url,{...opts,headers:{...(opts.headers||{}),Authorization:'Bearer '+token}});
+  if((r.status===429||r.status===503)&&retry<3){const ra=parseInt(r.headers.get('Retry-After')||'',10);await new Promise(x=>setTimeout(x,Math.min(60,ra>0?ra:5*2**retry)*1000));return opqFetch(url,opts,retry+1);}
+  return r;
+}
+function opqEnc(p){return p.split('/').map(encodeURIComponent).join('/');}
+async function opqEnsurePath(path){   // folder id for a path from the drive root; missing folders are created
+  if(opqPathIds[path])return opqPathIds[path];
+  const g=await opqFetch(`${GRAPH_BASE}/me/drive/root:/${opqEnc(path)}?$select=id,folder`);
+  if(g.ok){const it=await g.json();return opqPathIds[path]=it.id;}
+  if(g.status!==404)throw new Error('folder '+g.status);
+  const i=path.lastIndexOf('/'),name=path.slice(i+1);
+  const parentId=i<0?'root':await opqEnsurePath(path.slice(0,i));
+  const c=await opqFetch(`${GRAPH_BASE}/me/drive/items/${parentId}/children`,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({name,folder:{},'@microsoft.graph.conflictBehavior':'fail'})});
+  if(c.ok)return opqPathIds[path]=(await c.json()).id;
+  if(c.status===409){opqPathIds[path]=null;return opqEnsurePath(path);}   // made meanwhile by someone else
+  throw new Error('folder create '+c.status);
+}
+async function opqUpload(r){
+  const folderId=await opqEnsurePath(r.discarded?r.folder+'/VECS':r.folder);
+  const res=await opqFetch(`${GRAPH_BASE}/me/drive/items/${folderId}:/${encodeURIComponent(r.name)}:/content?@microsoft.graph.conflictBehavior=fail`,
+    {method:'PUT',headers:{'Content-Type':'image/jpeg'},body:r.blob});
+  let it;
+  if(res.status===409){   // already on OneDrive: an earlier try got through but its answer was lost → take that file
+    const g=await opqFetch(`${GRAPH_BASE}/me/drive/items/${folderId}:/${encodeURIComponent(r.name)}?$select=id,name,webUrl,size`);
+    if(!g.ok)throw new Error('check '+g.status);it=await g.json();
+  }else{if(!res.ok)throw new Error('upload '+res.status);it=await res.json();}
+  if(!it||!it.id)throw new Error('OneDrive returned no file id');
+  r.driveId=it.id;r.webUrl=it.webUrl||'';r.name=it.name||r.name;r.uploadedAt=Date.now();r.status='uploaded';r.error='';
+  await opqPut(r);
+  if(r.discarded)return;
+  opqResolved[r.id]={id:it.id,webUrl:r.webUrl,name:r.name};
+  await opqTx('resolved','readwrite',s=>s.put({token:r.id,driveId:it.id,webUrl:r.webUrl,name:r.name,at:Date.now()})).catch(()=>{});
+  opqNotify([r.id],[]);
+}
+function opqNotify(tokens,files){
+  const map={};tokens.forEach(t=>{if(opqResolved[t])map[t]=opqResolved[t];});
+  try{if(typeof window.opqOnResolved==='function')window.opqOnResolved(map,files);}catch(e){console.warn('offline photos: app update',e);}
+  try{opqChan&&opqChan.postMessage({map,files});}catch(e){}
+}
+if(opqChan)opqChan.onmessage=e=>{const d=e.data||{};Object.assign(opqResolved,d.map||{});
+  try{if(typeof window.opqOnResolved==='function')window.opqOnResolved(d.map||{},d.files||[]);}catch(err){}opqRefresh();};
+// Saved JSON files in one folder that still hold "pending:<id>" of uploaded photos get the real ids (If-Match: never over a newer save)
+async function opqScanDir(dir,recs){
+  const l=await opqFetch(`${GRAPH_BASE}/me/drive/root:/${opqEnc(dir)}:/children?$select=id,name,eTag,file&$top=999`);
+  if(l.status===404)return [];if(!l.ok)throw new Error('list '+l.status);
+  const files=((await l.json()).value||[]).filter(f=>f.file&&/\.json$/i.test(f.name)),out=[];
+  for(const f of files){
+    const g=await opqFetch(`${GRAPH_BASE}/me/drive/items/${f.id}/content`);if(!g.ok)continue;
+    let txt=await g.text(),hit=false;
+    for(const r of recs)if(txt.includes(r.id)){txt=txt.split(r.id).join(r.driveId);hit=true;}
+    if(!hit)continue;
+    const p=await opqFetch(`${GRAPH_BASE}/me/drive/items/${f.id}/content`,{method:'PUT',headers:{'Content-Type':'application/json','If-Match':f.eTag},body:txt});
+    if(p.status===412)throw new Error('JSON changed meanwhile — next try');
+    if(!p.ok)throw new Error('JSON update '+p.status);
+    const it=await p.json();out.push({id:it.id,eTag:it.eTag,name:f.name,dir});
+  }
+  return out;
+}
+async function opqProcess(){
+  if(opqBusy)return;opqBusy=true;clearTimeout(opqTimer);
+  let left=0;
+  try{
+    await opqLoadResolved();
+    const recs=(await opqAll()||[]).sort((a,b)=>a.created<b.created?-1:1);
+    opqState.login=false;opqState.offline=false;
+    if(recs.length){
+      let ok=true;
+      try{await ensureToken();}catch(e){ok=false;if(opqIsAuth(e))opqState.login=true;else opqState.offline=true;}
+      if(ok){
+        const waiting=recs.filter(r=>!r.driveId);
+        for(let i=0;i<waiting.length;i++){const r=waiting[i];
+          opqState.sending=i+1;opqRender(waiting.length);
+          try{await opqUpload(r);}
+          catch(e){if(opqIsNet(e)){opqState.offline=true;break;}if(opqIsAuth(e)){opqState.login=true;break;}
+            r.tries++;r.status='error';r.error=String(e.message||e).slice(0,200);await opqPut(r).catch(()=>{});}
+        }
+        opqState.sending=0;
+        // finish uploaded photos: move removed ones to VECS, fix saved JSON, then free the tablet's copy
+        if(!opqState.offline&&!opqState.login){
+          const up=(await opqAll()||[]).filter(r=>r.driveId);
+          const ready=up.filter(r=>!r.discarded&&r.jsonDir&&(!r.lastScan||Date.now()-r.lastScan>=OPQ_KEEP_MS));
+          const dirs={};ready.forEach(r=>(dirs[r.jsonDir]=dirs[r.jsonDir]||[]).push(r));
+          for(const dir of Object.keys(dirs)){
+            try{const files=await opqScanDir(dir,dirs[dir]);
+              if(files.length)opqNotify(dirs[dir].map(r=>r.id),files);
+              for(const r of dirs[dir]){r.scans++;r.lastScan=Date.now();r.error='';
+                if(r.scans>=2&&!files.length)await opqDel(r.id);else await opqPut(r);}
+            }catch(e){if(opqIsNet(e)){opqState.offline=true;break;}console.warn('offline photos: JSON scan',dir,e);}
+          }
+          for(const r of up.filter(r=>r.discarded||!r.jsonDir))await opqDel(r.id);
+        }
+      }
+    }
+  }catch(e){console.warn('offline photos',e);}
+  finally{
+    opqBusy=false;opqState.sending=0;
+    try{left=(await opqAll()||[]).length;}catch(e){}
+    await opqRefresh();
+    if(left)opqKick(OPQ_TICK);
+  }
+}
+function opqKick(ms=0){clearTimeout(opqTimer);opqTimer=setTimeout(opqProcess,ms);}
+// ---- counter (bottom left corner, tap = list): "⏳ 3 photos waiting to upload" ----
+async function opqRefresh(){
+  try{const all=await opqAll()||[];const w=all.filter(r=>!r.driveId);opqState.n=w.length;opqState.err=w.filter(r=>r.status==='error').length;}catch(e){}
+  opqRender();
+}
+function opqRender(total){
+  let b=document.getElementById('opq-badge');
+  if(!b){b=document.createElement('div');b.id='opq-badge';b.onclick=opqShowList;
+    b.style.cssText='position:fixed;bottom:12px;left:12px;z-index:9990;padding:7px 16px;border-radius:18px;font:700 13px Segoe UI,Arial,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.3);cursor:pointer;display:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis';
+    document.body.appendChild(b);}
+  const s=opqState,n=s.n;
+  if(n){
+    clearTimeout(opqDoneTimer);opqDoneTimer=null;opqShownN=n;
+    const pl=n===1?'photo':'photos';
+    let t=s.sending?`⬆ Uploading photo ${s.sending} of ${total||n}…`:`⏳ ${n} ${pl} waiting to upload`;
+    if(!s.sending&&s.login)t=`🔑 Connect OneDrive to upload ${n} ${pl}`;
+    else if(!s.sending&&s.offline)t+=' · no internet';
+    else if(!s.sending&&s.err)t+=` · ${s.err} with errors`;
+    b.textContent=t;b.style.background=s.login||s.err?'#fde4e4':'#fff1d6';b.style.color=s.login||s.err?'#b3261e':'#7a4b00';b.style.display='block';
+  }else if(opqShownN){
+    opqShownN=0;b.textContent='✓ All photos uploaded';b.style.background='#dff2e3';b.style.color='#1f6b2a';b.style.display='block';
+    clearTimeout(opqDoneTimer);opqDoneTimer=setTimeout(()=>{opqDoneTimer=null;b.style.display='none';},4000);
+  }else if(!opqDoneTimer)b.style.display='none';   // the green ✓ stays its 4 s
+}
+function opqWhen(iso){const d=new Date(iso),p=n=>String(n).padStart(2,'0');return isNaN(d)?'':`${p(d.getDate())}.${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`;}   // tablet's local time
+async function opqShowList(){
+  let all=[];try{all=(await opqAll()||[]).filter(r=>!r.driveId);}catch(e){}
+  let m=document.getElementById('opq-modal');if(m)m.remove();
+  m=document.createElement('div');m.id='opq-modal';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Segoe UI,Arial,sans-serif';
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const row=r=>`<tr><td>${esc(r.app)}</td><td>${esc(r.module)}</td><td>${esc(r.label)}</td><td>${esc(opqWhen(r.created))}</td><td style="color:${r.status==='error'?'#c62828':'#7a4b00'}">${r.status==='error'?'error: '+esc(r.error):r.discarded?'removed → VECS':'waiting'}</td></tr>`;
+  const s=opqState;
+  m.innerHTML=`<div style="background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:18px;box-shadow:0 8px 30px rgba(0,0,0,.25)">
+    <div style="font-weight:800;font-size:16px;color:#1a3a2a;margin-bottom:6px">Photos waiting to upload: ${all.length}</div>
+    <div style="font-size:13px;color:#555;margin-bottom:10px">They are kept on this tablet and go to OneDrive by themselves when there is internet and an app is open.
+      ${s.login?'<b style="color:#c62828">Sign-in has expired — connect OneDrive.</b>':s.offline?'<b>No internet right now.</b>':''}</div>
+    ${all.length?`<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="background:#f0f8f2"><th align="left">App</th><th align="left">Module</th><th align="left">Where</th><th align="left">Taken</th><th align="left">Status</th></tr>${all.map(row).join('')}</table>`:''}
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      ${s.login&&typeof handleConnect==='function'?'<button id="opq-conn" style="flex:1;padding:12px;border-radius:8px;border:none;background:#2d5a3d;color:#fff;font-weight:700;font-size:14px">Connect OneDrive</button>':''}
+      <button id="opq-now" style="flex:1;padding:12px;border-radius:8px;border:1px solid #2d5a3d;background:#fff;color:#2d5a3d;font-weight:700;font-size:14px">Send now</button>
+      <button id="opq-close" style="flex:1;padding:12px;border-radius:8px;border:1px solid #ddd;background:#f5f5f5;color:#555;font-size:14px">Close</button></div></div>`;
+  document.body.appendChild(m);
+  m.onclick=e=>{if(e.target===m)m.remove();};
+  m.querySelector('#opq-close').onclick=()=>m.remove();
+  m.querySelector('#opq-now').onclick=()=>{m.remove();opqKick(0);};
+  const c=m.querySelector('#opq-conn');if(c)c.onclick=()=>{m.remove();handleConnect();};
+}
+function opqStart(account){
+  opqAcctId=account||'hvac';
+  window.addEventListener('online',()=>opqKick(1000));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)opqKick(1500);});
+  // photos uploaded while this app was closed: their ids are fixed in this app's saved data at once
+  opqLoadResolved().then(()=>{const m=opqResolved;if(Object.keys(m).length&&typeof window.opqOnResolved==='function')try{window.opqOnResolved(m,[]);}catch(e){}
+    opqRefresh();opqKick(2000);});
+}
+// ========== END OFFLINE PHOTOS ==========
+// ========== INIT ==========
+(function showVersion(){
+  const d=new Date(document.lastModified),p=n=>String(n).padStart(2,'0'),el=document.getElementById('app-version');
+  if(el&&!isNaN(d))el.textContent=`upd. ${p(d.getDate())}.${p(d.getMonth()+1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+})();
+// OFFLINE PHOTOS → this app: uploaded photos get their OneDrive ids in memory; JSON files fixed on OneDrive get their new eTag
+window.opqOnResolved=(map,files)=>{
+  const pd=modData[currentProject]||{};let n=0;
+  Object.values(pd).forEach(e=>{if(e&&e.data)n+=opqDeepReplace(e.data,map);});
+  (files||[]).forEach(f=>Object.values(pd).forEach(e=>{if(e&&e.fileId===f.id){e.eTag=f.eTag;n++;}}));
+  if(n){saveCache();if(cur&&isModuleOpen())renderModule();if(msConnected)syncSchedule();}   // Excel gets the photo link
+};
+(async()=>{
+  fillProjectSelect();
+  opqStart('hvac');   // photos are sent with the shared HVAC / QC-1 / QC-2 / Plumbing sign-in
+  loadCache();renderOverview();
+  const url=new URL(location.href),code=url.searchParams.get('code');
+  if(code){
+    url.searchParams.delete('code');url.searchParams.delete('state');url.searchParams.delete('session_state');
+    history.replaceState({},'',url.toString());
+    setStatus('Connecting to OneDrive...');
+    try{saveMsTokens(await exchangeMsCode(code));sessionStorage.removeItem('san_pkce_verifier');msConnected=true;updateConnectBtn();await setupAndLoad();}
+    catch(e){setStatus('Sign-in error: '+e.message);}
+    return;
+  }
+  const err=url.searchParams.get('error');
+  if(err){setStatus('Sign-in error: '+(url.searchParams.get('error_description')||err));history.replaceState({},'',location.pathname);return;}
+  if(localStorage.getItem(LS_RT)){
+    try{setStatus('Restoring session...');saveMsTokens(await refreshMsToken());msConnected=true;updateConnectBtn();await setupAndLoad();return;}
+    catch(e){if(/invalid_grant|AADSTS/i.test(e.message))localStorage.removeItem(LS_RT);setStatus('Please connect OneDrive.');}
+  }
+})();
+</script>
+</body>
+</html>
