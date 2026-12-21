@@ -591,6 +591,7 @@ async function ensureToken(){
 // One shared pause: when Microsoft throttles one request, ALL requests wait (parallel requests would keep the limit on).
 const GRAPH_RETRIES=5;
 let graphPauseUntil=0;
+var graphQuickNet=false;   // true while a test is being saved: a network error is not retried, the test goes to the tablet queue at once (OFFLINE TESTS)
 function graphPause(sec){graphPauseUntil=Math.max(graphPauseUntil,Date.now()+sec*1000);}
 async function graphRequest(path,options={}){
   let res;
@@ -606,7 +607,7 @@ async function graphRequest(path,options={}){
         headers:{Authorization:`Bearer ${token}`,...(options.body!==undefined?{'Content-Type':'application/json'}:{}),...(options.headers||{})}
       });
     }catch(e){
-      if(!isGet||attempt>=GRAPH_RETRIES)throw e;   // a write is not repeated blindly
+      if(!isGet||attempt>=GRAPH_RETRIES||graphQuickNet)throw e;   // a write is not repeated blindly; saving a test does not wait (it is kept on the tablet)
       wait=5*2**attempt;
       setStatus(`OneDrive is busy (network error) — retrying in ${wait} s…`);
       graphPause(wait);
@@ -982,6 +983,7 @@ async function setupFoldersAndLoad(){
     }catch(e){currentUserEmail='';}
     updateRoleUI();
     startAutoRefresh();
+    if(sqLoad().length)await sqProcess();   // tests saved on the tablet without internet go first
     await loadProjectTests();
   }catch(e){setStatus('OneDrive error: '+e.message);console.error(e);}
 }
@@ -1200,6 +1202,7 @@ async function loadProjectTests(){
       if(!fresh[mod][key]||isNewer(entry,fresh[mod][key]))fresh[mod][key]=entry;
     }
     applyPending(fresh);
+    sqApplyTo(fresh,projKey);   // tests saved on the tablet and not sent yet stay on screen
     opqFix(fresh);opqFix(newFiles);   // JSON saved before its photos were uploaded: use the real ids
 
     fileCache[projKey]=newFiles;
@@ -1224,8 +1227,9 @@ function renderMatrix(){
   const mods=proj().modules;
   const tks=Object.keys(TEST_TYPES);
   const pd=testsData[currentProject]||{};
-  const offline=!msConnected;
+  const offline=!msConnected&&!sqCanQueue();   // signed in on this tablet before: tests can be added without internet (OFFLINE TESTS)
   const admin=isAdmin();
+  const sqIds=new Set(sqLoad().map(sqItemId));
   const shortNames={'QC-4.0':'Underfloor Heating','QC-4.1':'Radiator Heating','QC-4.2':'Sewer Hydraulic',
     'QC-5.0':'Water Concealed Wall / Floor','QC-5.0*':'Water Closed Wall','QC-5.1':'Water Collector','QC-5.2':'Water Full System'};
   const fmtDate=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s||'');return m?`${m[3]}.${m[2]}.${m[1].slice(2)}`:(s||'');};
@@ -1287,7 +1291,7 @@ function renderMatrix(){
           const sysTxt=[hasFloor?(isFloorScope(d)?'Floor':'Wall'):'',d.system_no&&d.system_no!=='N/A'?d.system_no.replace('System No.','Sys '):''].filter(Boolean).join(' · ');
           const sys=sysTxt?`<span class="t-sys">${sysTxt}</span>`:'';
           const addBtn=(!offline&&i===real.length-1)?`<button class="t-add" title="Add another test (e.g. System No.2)" onclick="event.stopPropagation();startTest('${mod}','${tk}')">+</button>`:'';
-          inner+=`<div class="tile ${cls}" onclick="openTestByKey('${mod}','${key}')" title="Tap to view / edit">${addBtn}${sys}<span class="t-res">${label}</span><span class="t-date">${fmtDate(d.date)}</span></div>`;
+          inner+=`<div class="tile ${cls}" onclick="openTestByKey('${mod}','${key}')" title="Tap to view / edit">${addBtn}${sys}<span class="t-res">${sqIds.has(entry.fileId)?'⏳ ':''}${label}</span><span class="t-date">${fmtDate(d.date)}</span></div>`;
         });
         html+=`<td ${cellAttr}>${inner}</td>`;
       }else if(offline){
@@ -1435,6 +1439,7 @@ async function showTestFileLocation(fileId){
   const el=document.getElementById('test-file-loc');
   if(!el)return;
   el.textContent='';
+  if(sqIsLocal(fileId)||sqPendingFor(fileId)){el.textContent='⏳ Saved on this tablet — goes to OneDrive when there is internet';return;}
   if(!fileId||!msConnected)return;
   try{
     const it=await graphRequest(`/me/drive/items/${fileId}?$select=name,webUrl,parentReference`);
@@ -1924,7 +1929,7 @@ async function handlePhotoInput(e){
       const autoData=collectFormData();
       if(await _saveData(autoData,{auto:true})){formDirty=false;setStatus('Photo saved ✓');}
       else formDirty=wasDirty||true;
-    }else{formDirty=true;setStatus('Photo kept on the tablet — save the test when there is internet');}
+    }else{formDirty=true;setStatus('Photo kept on the tablet — press Save (without internet the test is kept on the tablet too)');}
     updateDiffs();
   }catch(err){
     photoUploadsInFlight=Math.max(0,photoUploadsInFlight-1);
@@ -2132,7 +2137,7 @@ function collectFormData(){
 
 // ========== SAVE ==========
 async function saveTest(opts={}){
-  if(!msConnected){alert('Connect OneDrive first.');return false;}
+  if(!msConnected&&!sqCanQueue()){alert('Connect OneDrive first.');return false;}
   setStatus('Saving...');
   if(currentTestCtx.data)currentTestCtx.data.result=null; // clear pending if was set
   const data=collectFormData();
@@ -2146,7 +2151,7 @@ async function saveTest(opts={}){
 
 // ========== PENDING + DELETE ==========
 async function saveAsPassed(){
-  if(!msConnected){alert('Connect OneDrive first.');return;}
+  if(!msConnected&&!sqCanQueue()){alert('Connect OneDrive first.');return;}
   const data=collectFormData();
   // Allow saving as Passed if calculated result is Passed
   if(data.result!=='Passed'){setStatus('Result is not Passed — check pressure differences.');alert('Result is not Passed — check the pressures / water levels.\nUse "Save" or "Save as Pending" instead.');return;}
@@ -2159,7 +2164,7 @@ async function saveAsPassed(){
 }
 
 async function saveAsPending(){
-  if(!msConnected){alert('Connect OneDrive first.');return;}
+  if(!msConnected&&!sqCanQueue()){alert('Connect OneDrive first.');return;}
   const data=collectFormData();
   data.result='Pending';
   if(!currentTestCtx.data)currentTestCtx.data={};
@@ -2172,6 +2177,18 @@ async function deleteTest(){
     if(formDirty&&!confirm('Discard this unsaved test?'))return;
     formDirty=false;showTab('overview',true,true);return;
   }
+  if(sqIsLocal(currentTestCtx.fileId)){   // saved on this tablet only, never sent: just forget it
+    if(!confirm('This test is saved on this tablet only (not yet in OneDrive). Delete it?'))return;
+    const lid=currentTestCtx.fileId;
+    sqDropFor(lid);
+    collectPhotoIds(currentTestCtx.data||{}).filter(opqIsPending).forEach(id=>opqDiscard(id));   // its waiting photos → VECS
+    const ms=testsData[currentProject]?.[currentTestCtx.module];
+    if(ms)for(const [k,v] of Object.entries(ms))if(v&&v.fileId===lid)delete ms[k];
+    pendingOps[currentProject]=(pendingOps[currentProject]||[]).filter(p=>p.fileId!==lid);
+    saveToCache();formDirty=false;showTab('overview',true,true);showToast('Test deleted from the tablet');renderMatrix();
+    return;
+  }
+  if(navigator.onLine===false||!msConnected){alert('Moving a test to _Deleted needs internet and OneDrive connection.');return;}
   if(!confirm('Move this test to _Deleted folder? Photos will also be moved.'))return;
   setStatus('Moving to _Deleted...');
   try{
@@ -2227,25 +2244,44 @@ async function _saveData(data,opts={}){   // opts.auto: auto-save after a photo 
   // wait for photos that are still uploading so their links are saved too
   for(let i=0;photoUploadsInFlight&&i<120;i++){setStatus('Waiting for photo upload...');await new Promise(r=>setTimeout(r,500));}
   if(!(await confirmDuplicateSave(data))){setStatus('Not saved');return false;}
+  if(sqRunning){setStatus('Sending tests saved on the tablet…');try{await sqRunning;}catch(e){}}   // this test may be on its way right now
   try{
-    const folder=await getModuleHVACFolder(currentTestCtx.module,currentTestCtx.testType);
     const mod=currentTestCtx.module.replace(/[ -]/g,'');
     const dateStr=(data.date||todayISO()).replace(/-/g,'');
     const sysNo=data.system_no?'_'+data.system_no.replace(/[\s\/\\:*?"<>|]/g,''):''; // "N/A" -> "NA" (a "/" would create a sub-folder)
     const fname=`${mod}_${fileTk(currentTestCtx.testType)}${sysNo}${isFloorScope(data)?'_Floor':''}_${dateStr}.json`;
     opqFix(data);   // photos uploaded meanwhile: real OneDrive ids instead of "pending:"
-    const body=JSON.stringify(data,null,2);
-    const wasNew=!currentTestCtx.fileId;
-    let fileId=currentTestCtx.fileId;
-    if(fileId){
-      await graphRequest(`/me/drive/items/${fileId}/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body});
-    } else {
-      // rename instead of overwriting if a file with this name already exists (same system, same day)
-      const res=await graphRequest(`/me/drive/items/${folder.id}:/${fname}:/content?@microsoft.graph.conflictBehavior=rename`,{method:'PUT',headers:{'Content-Type':'application/json'},body});
-      fileId=res.id;
+    const wasNew=!currentTestCtx.fileId||sqIsLocal(currentTestCtx.fileId);
+    let fileId=currentTestCtx.fileId,folder=null,queued=false;
+    try{
+      graphQuickNet=true;
+      if(navigator.onLine===false)throw new TypeError('No internet');
+      if(!rootFolderId)rootFolderId=(await ensureFolder('root','Nordic_QC3')).id;   // app was opened without internet
+      folder=await getModuleHVACFolder(currentTestCtx.module,currentTestCtx.testType);
+      // a new test carries an id of its own: if the answer to the upload is lost, the next try finds this same file instead of making a copy
+      if(!fileId||sqIsLocal(fileId))data.offline_save_id=sqIsLocal(fileId)?fileId.slice(6):(data.offline_save_id||sqNewId());
+      const body=JSON.stringify(data,null,2);
+      if(fileId&&!sqIsLocal(fileId)){
+        await graphRequest(`/me/drive/items/${fileId}/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body});
+        sqDropFor(fileId);   // an older copy waiting on the tablet is replaced by this one
+      } else {
+        // a file with this name already exists (same system, same day) and is not this test: a new name (… 1.json)
+        const res=await sqUploadNew({fname,qid:data.offline_save_id},folder,body);
+        if(sqIsLocal(fileId)){sqDropFor(fileId);sqSwapId(fileId,res.id,res.name||fname);}
+        fileId=res.id;
+        currentTestCtx.fileId=fileId;
+        currentTestCtx.fileName=res.name||fname;
+      }
+    }catch(e){
+      if(!opqIsNet(e))throw e;
+      // no internet: keep the test on the tablet, it is sent later (OFFLINE TESTS)
+      fileId=sqEnqueue({project:currentProject,module:currentTestCtx.module,testType:currentTestCtx.testType,fname,data,
+        fileId,wasNew,notify:!opts.auto||wasNew});
+      queued=true;
       currentTestCtx.fileId=fileId;
-      currentTestCtx.fileName=res.name||fname;
-    }
+      if(!currentTestCtx.fileName)currentTestCtx.fileName=fname;
+      if(navigator.onLine!==false)sqKick(30000);   // the network may only be slow: try again soon
+    }finally{graphQuickNet=false;}
     currentTestCtx.data=data;
     if(!testsData[currentProject])testsData[currentProject]={};
     if(!testsData[currentProject][currentTestCtx.module])testsData[currentProject][currentTestCtx.module]={};
@@ -2259,6 +2295,11 @@ async function _saveData(data,opts={}){   // opts.auto: auto-save after a photo 
     modState[sKey]=savedEntry;
     notePending(currentTestCtx.module,sKey,'set',savedEntry);
     saveToCache();
+    if(queued){
+      setStatus('⏳ Saved on this tablet '+new Date().toLocaleTimeString()+' — goes to OneDrive when there is internet');
+      renderMatrix();
+      return true;
+    }
     setStatus('Saved ✓ '+new Date().toLocaleTimeString());
     // Teams notification via Power Automate (does not block). The auto-save after a photo upload sends none
     // (one message per Save button press), except when it creates the test file: then the "(new)" message goes out.
@@ -2281,24 +2322,200 @@ async function _saveData(data,opts={}){   // opts.auto: auto-save after a photo 
 // After every save a small file is written to Nordic_QC3/_Pazinojumi. A Power Automate flow watches that folder
 // and posts a Teams message. The file name itself is the message, e.g.
 // "HVAC · ISL Holaborg · HLB 3-2 · QC-5.0 SYS 1 · Pending · J. Bērziņš · 2026-12-03 14-20-05.json"
-async function notifySave(data,wasNew){
+// ctx (optional, a test saved on the tablet without internet and sent later): {project,module,testType,when} —
+// the module/test/project of that test and the time it was saved on the tablet (Mārtiņš 21.12.2026). The name format is unchanged.
+async function notifySave(data,wasNew,ctx){
   try{
-    if(!rootFolderId)return;
+    const tk=ctx?ctx.testType:currentTestCtx.testType,mod=ctx?ctx.module:currentTestCtx.module;
+    const pr=ctx?PROJECTS[ctx.project]:proj();
+    if(!rootFolderId||!pr)return;
     const f=await ensureFolder(rootFolderId,'_Pazinojumi');
-    const now=new Date(),p=n=>String(n).padStart(2,'0');
+    const now=ctx&&ctx.when&&!isNaN(new Date(ctx.when))?new Date(ctx.when):new Date(),p=n=>String(n).padStart(2,'0');
     const stamp=`${now.getFullYear()}-${p(now.getMonth()+1)}-${p(now.getDate())} ${p(now.getHours())}-${p(now.getMinutes())}-${p(now.getSeconds())}`;
-    const tk=currentTestCtx.testType,mod=currentTestCtx.module;
     const tkName=fileTk(tk)+(String(tk).includes('*')?' Closed Wall':'')+(isFloorScope(data)?' Floor':'');
     const res=data.result||'Pending';
-    const parts=['HVAC',proj().label,mod,tkName+(data.system_no?' SYS '+data.system_no:''),res+(wasNew?' (new)':''),data.performed_by||'',stamp]
+    const parts=['HVAC',pr.label,mod,tkName+(data.system_no?' SYS '+data.system_no:''),res+(wasNew?' (new)':''),data.performed_by||'',stamp]
       .filter(Boolean).map(x=>String(x).replace(/[\\/:*?"<>|]/g,'-').trim());
     const name=parts.join(' · ')+'.json';
-    const msg={app:'HVAC',project:proj().label,module:mod,test:tk,system:data.system_no||'',result:res,new_test:!!wasNew,
+    const msg={app:'HVAC',project:pr.label,module:mod,test:tk,system:data.system_no||'',result:res,new_test:!!wasNew,
       performed_by:data.performed_by||'',test_date:data.date||'',saved_at:now.toISOString()};
     await graphRequest(`/me/drive/items/${f.id}:/${encodeURIComponent(name)}:/content?@microsoft.graph.conflictBehavior=rename`,
       {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(msg,null,2)});
   }catch(e){console.warn('Teams notification file',e);}
 }
+// ========== OFFLINE TESTS (HVAC only) ==========
+// A test saved without internet is kept on the tablet (localStorage "hvac_save_queue_v1", sqKey) and sent to OneDrive
+// by itself when there is internet and the app is open: the JSON file, then the Teams notification (with the time
+// it was saved on the tablet) and, for Passed, the PDF report. A new test has the temporary id "local:<id>" until then.
+// Several saves of one test without internet = one entry (the newest data). Photos go their own way (OFFLINE PHOTOS).
+// var + key in a function: the overview is drawn (renderMatrix → sqLoad) before these lines run
+var sqRunning=null,sqTimer=null,sqState={offline:false,login:false,sending:0,err:''},sqShownN=0,sqDoneTimer=null;
+function sqKey(){return 'hvac_save_queue_v1';}
+function sqIsLocal(id){return typeof id==='string'&&id.startsWith('local:');}
+function sqLoad(){try{return JSON.parse(localStorage.getItem(sqKey())||'[]')||[];}catch(e){return [];}}
+function sqStore(q){localStorage.setItem(sqKey(),JSON.stringify(q));sqRender();}
+function sqCanQueue(){return !!localStorage.getItem('hvac_ms_refresh_token');}   // signed in on this tablet before
+function sqItemId(it){return it.fileId||('local:'+it.qid);}
+function sqNewId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+// keep a save on the tablet; returns the id the test has meanwhile (real OneDrive id or "local:…")
+function sqEnqueue(o){
+  const q=sqLoad(),now=new Date().toISOString();
+  let it=o.fileId?q.find(x=>sqItemId(x)===o.fileId):null;
+  if(!it){it={qid:sqIsLocal(o.fileId)?o.fileId.slice(6):(!o.fileId&&o.data.offline_save_id)||sqNewId(),
+    fileId:sqIsLocal(o.fileId)?null:(o.fileId||null),wasNew:false,notify:false,created:now};q.push(it);}
+  Object.assign(it,{project:o.project,module:o.module,testType:o.testType,fname:o.fname,data:o.data,saved:now,rev:(it.rev||0)+1,error:''});
+  if(!it.fileId)it.data.offline_save_id=it.qid;   // finds the file again if the answer of the upload was lost
+  if(o.notify){it.notify=true;it.notifyAt=now;}
+  if(o.wasNew)it.wasNew=true;
+  try{sqStore(q);}catch(e){throw new Error('Tablet storage is full — test not kept: '+e.message);}
+  return sqItemId(it);
+}
+function sqDropFor(id){const q=sqLoad(),r=q.filter(x=>sqItemId(x)!==id);if(r.length!==q.length)sqStore(r);}
+function sqPendingFor(id){return !!id&&sqLoad().some(x=>sqItemId(x)===id);}
+// the queued tests of the shown project stay on screen after a reload from OneDrive
+function sqApplyTo(fresh,project){
+  for(const it of sqLoad()){
+    if(it.project!==project||!fresh[it.module])continue;
+    const id=sqItemId(it),key=entryKey({...it.data,test_type:it.testType});
+    for(const [k,v] of Object.entries(fresh[it.module]))if(v&&v.fileId===id&&k!==key)delete fresh[it.module][k];
+    fresh[it.module][key]={fileId:id,fileName:it.fname,data:it.data};
+  }
+}
+// a new test got its OneDrive file: "local:…" → real id everywhere (screen, open form, caches of all projects)
+function sqSwapId(localId,realId,realName){
+  const fix=o=>{if(!o||typeof o!=='object')return;for(const v of Object.values(o)){if(v&&typeof v==='object'){if(v.fileId===localId){v.fileId=realId;if(realName)v.fileName=realName;}fix(v);}}};
+  fix(testsData);fix(pendingOps);
+  if(currentTestCtx&&currentTestCtx.fileId===localId){currentTestCtx.fileId=realId;if(realName)currentTestCtx.fileName=realName;}
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||!k.startsWith('hvac_tests_v2_'))continue;
+    const t=localStorage.getItem(k);if(t&&t.includes('"'+localId+'"'))localStorage.setItem(k,t.split('"'+localId+'"').join('"'+realId+'"'));}}catch(e){}
+  saveToCache();
+}
+async function sqFolder(it){   // = getModuleHVACFolder for the test's own project
+  const P=PROJECTS[it.project];if(!P)throw new Error('Unknown project '+it.project);
+  const projFolder=await ensureFolder(rootFolderId,P.folder);
+  const blk=modBlockFolder(P,it.module);
+  const parent=blk?await ensureFolder(projFolder.id,blk):projFolder;
+  const modFolder=await ensureFolder(parent.id,it.module);
+  const hvacRoot=await ensureFolder(modFolder.id,`${it.module} HVAC Tests`);
+  return ensureFolder(hvacRoot.id,TEST_TYPES[it.testType].folder);
+}
+async function sqUploadNew(it,folder,body){
+  const put=(p)=>graphRequest(p,{method:'PUT',headers:{'Content-Type':'application/json'},body});
+  const path=`/me/drive/items/${folder.id}:/${encodeURIComponent(it.fname)}:/content`;
+  try{return await put(path+'?@microsoft.graph.conflictBehavior=fail');}
+  catch(e){
+    if(!/Graph 409/.test(e.message))throw e;
+    // a file with this name exists: our own earlier upload (its answer was lost) or another test of the same day
+    let ex=null,mine=false;
+    try{ex=await graphRequest(`/me/drive/items/${folder.id}:/${encodeURIComponent(it.fname)}?$select=id,name`);
+      let t=await graphRequest(`/me/drive/items/${ex.id}/content`);if(t&&typeof t.text==='function')t=await t.text();
+      const d=typeof t==='string'?JSON.parse(t):t;mine=!!d&&d.offline_save_id===it.qid;}catch(e2){if(opqIsNet(e2))throw e2;}
+    if(mine&&ex)return put(`/me/drive/items/${ex.id}/content`);
+    return put(path+'?@microsoft.graph.conflictBehavior=rename');
+  }
+}
+function sqProcess(){
+  if(sqRunning)return sqRunning;
+  sqRunning=(async()=>{
+    sqState.offline=false;sqState.login=false;sqState.err='';
+    let q=sqLoad();
+    if(!q.length)return;
+    if(navigator.onLine===false){sqState.offline=true;return;}
+    if(!sqCanQueue()){sqState.login=true;return;}
+    try{await ensureToken();}catch(e){if(opqIsAuth(e))sqState.login=true;else sqState.offline=true;return;}
+    try{if(!rootFolderId)rootFolderId=(await ensureFolder('root','Nordic_QC3')).id;}catch(e){sqState.offline=opqIsNet(e);sqState.err=sqState.offline?'':e.message;return;}
+    for(let i=0;i<q.length;i++){
+      const it=q[i];
+      sqState.sending=i+1;sqRender(q.length);
+      try{
+        const folder=await sqFolder(it);
+        opqFix(it.data);   // photos uploaded meanwhile: real ids
+        const body=JSON.stringify(it.data,null,2);
+        let res;
+        if(it.fileId)res=await graphRequest(`/me/drive/items/${it.fileId}/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body});
+        else res=await sqUploadNew(it,folder,body);
+        const realId=it.fileId||res.id;
+        // done: drop it from the queue unless the test was saved again meanwhile (then send that version next time)
+        const now=sqLoad(),cur=now.find(x=>x.qid===it.qid);
+        if(cur&&cur.rev!==it.rev){cur.fileId=realId;cur.wasNew=false;if(it.notify&&cur.notifyAt===it.notifyAt)cur.notify=false;sqStore(now);}
+        else sqStore(now.filter(x=>x.qid!==it.qid));
+        if(!it.fileId)sqSwapId('local:'+it.qid,realId,res.name||it.fname);
+        if(it.notify)await notifySave(it.data,it.wasNew,{project:it.project,module:it.module,testType:it.testType,when:it.notifyAt});
+        // the report uses the shown project's name: made now only for that project (else it comes with the next "Save as Passed")
+        if(it.data.result==='Passed'&&it.project===currentProject)await generateAndUploadPDF(it.data,folder);
+      }catch(e){
+        if(opqIsNet(e)){sqState.offline=true;break;}
+        if(opqIsAuth(e)){sqState.login=true;break;}
+        console.error('Offline test upload',it,e);
+        const now=sqLoad(),cur=now.find(x=>x.qid===it.qid);if(cur){cur.error=String(e.message||e).slice(0,200);sqStore(now);}
+        sqState.err=String(e.message||e);
+      }
+    }
+    if(!sqState.offline&&!sqState.login)renderMatrix();
+  })().catch(e=>console.error(e)).finally(()=>{sqRunning=null;sqState.sending=0;sqRender();if(sqLoad().length)sqKick(60000);});
+  return sqRunning;
+}
+function sqKick(ms=0){clearTimeout(sqTimer);sqTimer=setTimeout(()=>{if(msConnected)sqProcess();else if(sqLoad().length&&navigator.onLine!==false)sqReconnect();},ms);}
+// internet is back after the app was opened without it: restore the sign-in quietly (no login page)
+async function sqReconnect(){
+  if(msConnected||!sqCanQueue())return;
+  try{const d=await refreshMsToken();saveMsTokens(d);msConnected=true;updateConnectBtn();await setupFoldersAndLoad();}
+  catch(e){if(opqIsAuth(e)){sqState.login=true;sqRender();}}
+}
+// ---- counter above the photo counter: "⏳ 2 tests saved on this tablet" ----
+function sqRender(total){
+  let b=document.getElementById('sq-badge');
+  if(!b){b=document.createElement('div');b.id='sq-badge';b.onclick=sqShowList;
+    b.style.cssText='position:fixed;bottom:52px;left:12px;z-index:9990;padding:7px 16px;border-radius:18px;font:700 13px Segoe UI,Arial,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.3);cursor:pointer;display:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis';
+    document.body.appendChild(b);}
+  const q=sqLoad(),n=q.length,s=sqState,errs=q.filter(x=>x.error).length;
+  if(n){
+    clearTimeout(sqDoneTimer);sqDoneTimer=null;sqShownN=n;
+    const pl=n===1?'test':'tests';
+    let t=s.sending?`⬆ Sending test ${s.sending} of ${total||n}…`:`⏳ ${n} ${pl} saved on this tablet only`;
+    if(!s.sending&&s.login)t=`🔑 Connect OneDrive to send ${n} ${pl}`;
+    else if(!s.sending&&(s.offline||navigator.onLine===false))t+=' · no internet';
+    else if(!s.sending&&errs)t+=` · ${errs} with errors`;
+    b.textContent=t;b.style.background=s.login||errs?'#fde4e4':'#fff1d6';b.style.color=s.login||errs?'#b3261e':'#7a4b00';b.style.display='block';
+  }else if(sqShownN){
+    sqShownN=0;b.textContent='✓ All tests sent to OneDrive';b.style.background='#dff2e3';b.style.color='#1f6b2a';b.style.display='block';
+    clearTimeout(sqDoneTimer);sqDoneTimer=setTimeout(()=>{sqDoneTimer=null;b.style.display='none';},4000);
+  }else if(!sqDoneTimer)b.style.display='none';
+}
+function sqShowList(){
+  const q=sqLoad();
+  let m=document.getElementById('sq-modal');if(m)m.remove();
+  m=document.createElement('div');m.id='sq-modal';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Segoe UI,Arial,sans-serif';
+  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const row=x=>`<tr><td>${esc(x.module)}</td><td>${esc(x.testType)}${x.data&&x.data.system_no?' · '+esc(x.data.system_no):''}</td><td>${esc((x.data&&x.data.result)||'—')}</td><td>${esc(opqWhen(x.saved))}</td><td style="color:${x.error?'#c62828':'#7a4b00'}">${x.error?'error: '+esc(x.error):'waiting'}</td></tr>`;
+  const s=sqState;
+  m.innerHTML=`<div style="background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:18px;box-shadow:0 8px 30px rgba(0,0,0,.25)">
+    <div style="font-weight:800;font-size:16px;color:#1a3a2a;margin-bottom:6px">Tests saved on this tablet only: ${q.length}</div>
+    <div style="font-size:13px;color:#555;margin-bottom:10px">They go to OneDrive by themselves (with the Teams message) when there is internet and the HVAC app is open. Do not clear the browser data of this tablet before that.
+      ${s.login?'<b style="color:#c62828">Sign-in has expired — connect OneDrive.</b>':(s.offline||navigator.onLine===false)?'<b>No internet right now.</b>':''}</div>
+    ${q.length?`<table style="width:100%;border-collapse:collapse;font-size:12px"><tr style="background:#f0f8f2"><th align="left">Module</th><th align="left">Test</th><th align="left">Result</th><th align="left">Saved</th><th align="left">Status</th></tr>${q.map(row).join('')}</table>`:''}
+    <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+      ${s.login?'<button id="sq-conn" style="flex:1;padding:12px;border-radius:8px;border:none;background:#2d5a3d;color:#fff;font-weight:700;font-size:14px">Connect OneDrive</button>':''}
+      <button id="sq-now" style="flex:1;padding:12px;border-radius:8px;border:1px solid #2d5a3d;background:#fff;color:#2d5a3d;font-weight:700;font-size:14px">Send now</button>
+      <button id="sq-close" style="flex:1;padding:12px;border-radius:8px;border:1px solid #ddd;background:#f5f5f5;color:#555;font-size:14px">Close</button></div></div>`;
+  document.body.appendChild(m);
+  m.onclick=e=>{if(e.target===m)m.remove();};
+  m.querySelector('#sq-close').onclick=()=>m.remove();
+  m.querySelector('#sq-now').onclick=()=>{m.remove();sqKick(0);};
+  const c=m.querySelector('#sq-conn');if(c)c.onclick=()=>{m.remove();handleConnect();};
+}
+function sqStart(){
+  window.addEventListener('online',()=>sqKick(1500));
+  window.addEventListener('offline',()=>{sqState.offline=true;sqRender();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sqLoad().length)sqKick(2000);});
+  sqRender();
+  if(sqLoad().length)sqKick(3000);
+  // the page itself is kept on the tablet so the app opens without internet (sw_hvac.js, only for hvac.html)
+  if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw_hvac.js',{scope:'./hvac.html'}).catch(e=>console.warn('Offline page copy not available',e));
+}
+if(!window.__gabRelay)sqStart();   // not while this page only passes a sign-in on to another app
+// ========== END OFFLINE TESTS ==========
 // ========== MODULE BLOCKS + SEARCH (large projects, e.g. GER Oldenburg) ==========
 // A project with `groups` is shown block by block; a search box and block buttons filter the list.
 var modFilter=modFilter||{q:'',blk:'',proj:''};   // var: the overview can be drawn before this line runs
