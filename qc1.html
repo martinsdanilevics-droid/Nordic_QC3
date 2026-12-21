@@ -1803,7 +1803,7 @@ async function opqProcess(){
   }
 }
 function opqKick(ms=0){clearTimeout(opqTimer);opqTimer=setTimeout(opqProcess,ms);}
-// ---- counter (bottom left corner, tap = list): "⏳ 3 photos waiting to upload" ----
+// ---- counter (bottom right corner, tap = list): "⏳ 3 photos waiting to upload" ----
 async function opqRefresh(){
   try{const all=await opqAll()||[];const w=all.filter(r=>!r.driveId);opqState.n=w.length;opqState.err=w.filter(r=>r.status==='error').length;}catch(e){}
   opqRender();
@@ -1811,7 +1811,7 @@ async function opqRefresh(){
 function opqRender(total){
   let b=document.getElementById('opq-badge');
   if(!b){b=document.createElement('div');b.id='opq-badge';b.onclick=opqShowList;
-    b.style.cssText='position:fixed;bottom:12px;left:12px;z-index:9990;padding:7px 16px;border-radius:18px;font:700 13px Segoe UI,Arial,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.3);cursor:pointer;display:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis';
+    b.style.cssText='position:fixed;bottom:12px;right:12px;z-index:9990;padding:7px 16px;border-radius:18px;font:700 13px Segoe UI,Arial,sans-serif;box-shadow:0 3px 12px rgba(0,0,0,.3);cursor:pointer;display:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis';
     document.body.appendChild(b);}
   const s=opqState,n=s.n;
   if(n){
