@@ -65,6 +65,8 @@ select.top-sel option{background:#1a3a2a;color:#fff;}
 .it-txt{flex:1 1 220px;min-width:0}
 .it-name{font-weight:800;font-size:16px;color:#1a3a2a}
 .it-spec{font-size:12px;color:#666;margin-top:2px}
+.it-img{width:64px;height:64px;flex:0 0 64px;object-fit:contain;background:#fff;border:1px solid #e3e8e4;border-radius:6px;cursor:zoom-in}
+.it-img.none{background:#f4f6f5;cursor:default}
 .it-qty{font-weight:800;font-size:15px;color:#1a3a2a;white-space:nowrap}
 .st-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .st-btn{flex:1 1 110px;min-height:48px;padding:10px 8px;border-radius:10px;font-size:15px;font-weight:800;cursor:pointer;background:#fff}
@@ -529,6 +531,7 @@ function renderModule(){
     const ph=(it.photos||[]);
     return head+`<div class="it ${st}" id="it-${m.nr}">
       <div class="it-top"><div class="it-nr">${m.nr}</div>
+        ${m.code?`<img class="it-img none" data-mat="${esc(matImgName(m.code))}" alt="" onclick="openMatImg(this)"/>`:''}
         <div class="it-txt"><div class="it-name">${esc(m.name)}</div>
           <div class="it-spec">${esc([m.spec,m.manuf,m.code].filter(Boolean).join(' · '))}</div></div>
         <div class="it-qty">${m.qty} ${esc(m.unit||'pcs')}</div></div>
@@ -557,7 +560,52 @@ function renderModule(){
       <button class="btn-primary" onclick="handOver()">Hand over module</button>`}</div></div>`;
   window.scrollTo(0,y);
   c.querySelectorAll('img[data-pid]').forEach(img=>loadThumb(img,img.dataset.pid));
+  loadMatImgs(c);
   showSaveState();
+}
+
+// ========== MATERIAL PICTURES (from Anete's material register) ==========
+// One picture per product code: {project folder}/Santehnika/Materialu_bildes/{code}.jpg (code without spaces and signs,
+// e.g. "03 392 06 99" → 033920699.jpg). Kept in the tablet's cache (also shown without internet); refreshed when the file changes.
+const MAT_CACHE='san-mat-img-v1',MAT_ETAGS='san_mat_etags';
+let matList=null,matListAt=0,matListP=null;const matUrls={};
+function matImgName(code){return String(code||'').replace(/[^A-Za-z0-9._-]/g,'')+'.jpg';}
+function matDir(){const x=(SAN_PROJECTS[currentProject]||{}).xlsx||'';return x.slice(0,x.lastIndexOf('/'))+'/Materialu_bildes';}
+async function matListGet(){   // name -> {id,eTag}; read again at most every 10 min
+  if(matList&&Date.now()-matListAt<600000)return matList;
+  if(!matListP)matListP=(async()=>{
+    try{const r=await graphRequest(`/me/drive/root:/${encPath(matDir())}:/children?$select=id,name,eTag&$top=999`);
+      const m={};(r.value||[]).forEach(f=>{m[f.name]={id:f.id,eTag:f.eTag};});matList=m;matListAt=Date.now();}
+    catch(e){if(!matList)matList=null;}
+    finally{matListP=null;}
+    return matList;
+  })();
+  return matListP;
+}
+async function matImgUrl(name){
+  if(matUrls[name])return matUrls[name];
+  const key=`https://san-mat.local/${encodeURIComponent(name)}`;
+  let cache=null;try{cache=await caches.open(MAT_CACHE);}catch(e){}
+  let et={};try{et=JSON.parse(localStorage.getItem(MAT_ETAGS)||'{}');}catch(e){}
+  const hit=cache?await cache.match(key):null;
+  const list=msConnected?await matListGet():null,f=list&&list[name];
+  if(hit&&(!f||f.eTag===et[name]))return matUrls[name]=URL.createObjectURL(await hit.blob());   // cached and unchanged (or offline)
+  if(!f)return null;
+  const token=await ensureToken();
+  const r=await fetch(`${GRAPH_BASE}/me/drive/items/${f.id}/content`,{headers:{Authorization:`Bearer ${token}`}});
+  if(!r.ok)return null;
+  const b=await r.blob();
+  if(cache)try{await cache.put(key,new Response(b,{headers:{'Content-Type':'image/jpeg'}}));et[name]=f.eTag;localStorage.setItem(MAT_ETAGS,JSON.stringify(et));}catch(e){}
+  return matUrls[name]=URL.createObjectURL(b);
+}
+function loadMatImgs(root){
+  root.querySelectorAll('img[data-mat]').forEach(img=>{
+    matImgUrl(img.dataset.mat).then(u=>{if(u){img.src=u;img.classList.remove('none');}}).catch(()=>{});
+  });
+}
+function openMatImg(img){
+  if(img.classList.contains('none')||!img.src)return;
+  const lb=document.getElementById('lightbox');document.getElementById('lightbox-img').src=img.src;lb.classList.add('open');history.pushState({v:'photo'},'','');
 }
 function photoThumbs(ph,nr){
   return ph.map((p,i)=>`<div class="photo-thumb" onclick="openPhoto('${p.id||''}')">${p.id?`<img data-pid="${p.id}" alt=""/>`:`<img src="${p.preview||''}" alt=""/><div class="up">${p.failed?'Failed':'Saving…'}</div>`}
