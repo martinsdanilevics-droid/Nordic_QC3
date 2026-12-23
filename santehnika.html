@@ -47,6 +47,7 @@ select.top-sel option{background:#1a3a2a;color:#fff;}
 .mod-bar{height:4px;background:#e3ece6;border-radius:2px;margin-top:6px;overflow:hidden;}
 .mod-bar>div{height:100%;background:#2e7d32;}
 .chip{display:inline-block;padding:2px 9px;border-radius:10px;font-size:11px;font-weight:700;white-space:nowrap}
+.chip.el{background:#fff3cd;color:#7a5200}
 .chip.ho{background:#e3ecff;color:#1d4ed8}
 /* Plumbing additions */
 .who{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:10px;background:#f8fdf9;border:1.5px solid #9fbfaa;margin-bottom:12px}
@@ -87,6 +88,8 @@ select.top-sel option{background:#1a3a2a;color:#fff;}
 .photo-thumb .up{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.75);font-size:11px;color:#2d5a3d;font-weight:600;}
 .ho-box{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .ho-box .t{flex:1 1 240px;font-size:14px;color:#444}
+.view-tag{display:inline-block;padding:5px 12px;border-radius:14px;font-size:13px;font-weight:800;background:#eceff1;color:#666;margin-top:8px}
+.view-tag.installed{background:#2e7d32;color:#fff}.view-tag.missing{background:#e8a33a;color:#fff}.view-tag.damaged{background:#c62828;color:#fff}
 .save-ind{font-size:12px;font-weight:700;margin-left:auto}
 .save-ind.ok{color:#2e7d32}.save-ind.busy{color:#9a5a00}.save-ind.err{color:#c62828}
 .lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:9999;align-items:center;justify-content:center;}
@@ -106,6 +109,7 @@ select.top-sel option{background:#1a3a2a;color:#fff;}
     <div class="topbar-controls">
       <select class="top-sel" id="project-sel" onchange="onProjectChange()"></select>
       <button class="btn-connect" id="connect-btn" onclick="handleConnect()">⬤ Connect OneDrive</button>
+      <button class="btn-connect" id="viewlink-btn" onclick="showViewLink()" style="display:none" title="Link for a colleague who only looks">🔗 View link</button>
       <button class="btn-connect" onclick="forceRefresh()" title="Reload from OneDrive" style="padding:6px 10px;font-size:16px">🔄</button>
     </div>
   </div>
@@ -145,14 +149,24 @@ select.top-sel option{background:#1a3a2a;color:#fff;}
 // ========== CONFIG ==========
 const MS_CLIENT_ID='18090634-b157-4e0c-837d-590122ea9eca';
 const MS_TENANT_ID='aac98fec-0701-4329-ad5d-8b1d279eeb6c';
-const MS_SCOPES=['Files.ReadWrite','User.Read'];
+// VIEW-ONLY MODE: santehnika.html?view={driveId}~{id of folder Nordic_QC3} (link made with the button "🔗 View link").
+// A colleague signs in with their OWN account and sees the shared folder; the app asks only for read permission and cannot save.
+// Own sign-in and cache keys, so the normal mode on the same computer is not touched.
+const VIEW=(()=>{
+  const q=new URLSearchParams(location.search);let v=q.get('view')||'';
+  try{if(!v&&(q.get('code')||q.get('error')))v=sessionStorage.getItem('san_view_login')||'';sessionStorage.removeItem('san_view_login');}catch(e){}
+  const m=/^([A-Za-z0-9!_-]+)~([A-Za-z0-9!_-]+)$/.exec(v);return m?{key:v,drive:m[1],folder:m[2]}:null;
+})();
+const MS_SCOPES=VIEW?['Files.Read.All','User.Read']:['Files.ReadWrite','User.Read'];
 // Sign-in goes through hvac.html (already registered in Azure) and comes back here (relay "santehnika" in hvac.html).
 const APP_DIR=window.location.origin+window.location.pathname.replace(/[^/]*$/,'');
 const MS_REDIRECT_URI=APP_DIR+'hvac.html';
 const LOGIN_STATE='santehnika';
 const GRAPH_BASE='https://graph.microsoft.com/v1.0';
 // Same sign-in storage as the HVAC app → one connection for all apps on the tablet
-const LS_RT='hvac_ms_refresh_token', LS_EXP='hvac_ms_token_expiry';
+const LS_RT=VIEW?'san_view_refresh_token':'hvac_ms_refresh_token', LS_EXP=VIEW?'san_view_token_expiry':'hvac_ms_token_expiry';
+const DRIVE=VIEW?`/drives/${VIEW.drive}`:'/me/drive';
+function drivePath(p){return VIEW?`${DRIVE}/items/${VIEW.folder}:/${encPath(p.replace(/^Nordic_QC3\//,''))}`:`${DRIVE}/root:/${encPath(p)}`;}   // p starts with Nordic_QC3/
 
 // ---- GER Oldenburg: 166 modules, production order by block B1 → A → B2 → C ("OLB moduļi ražošanai", 17.11.2026; B1 order updated 04.12.2026, 17.12.2026) ----
 const OLB_GROUPS=[{"name":"B1","modules":["OLB 007-1","OLB 005-1","OLB 007-2","OLB 107-1","OLB 207-2","OLB 106-1","OLB 107-2","OLB 207-1","OLB 106-2","OLB 206-1","OLB 206-2","OLB 105-1","OLB 205-1","OLB 008-1","OLB 008-2","OLB 108-1","OLB 108-2","OLB 208-1","OLB 208-2","OLB 006-1","OLB 006-2","OLB 307-1","OLB 307-2","OLB 306-1","OLB 306-2","OLB 305-1","OLB 308-1","OLB 308-2"]},{"name":"A","modules":["OLB 010-3","OLB 009-2","OLB 110-3","OLB 109-2","OLB 210-3","OLB 209-2","OLB 011-2","OLB 111-2","OLB 211-2","OLB 212-2","OLB 010-1","OLB 110-1","OLB 210-1","OLB 011-1","OLB 111-1","OLB 211-1","OLB 010-2","OLB 110-2","OLB 210-2","OLB 009-1","OLB 109-1","OLB 209-1","OLB 012-1","OLB 112-1","OLB 212-1","OLB 012-2","OLB 112-2","OLB 309-3","OLB 310-2","OLB 309-1","OLB 310-1","OLB 309-2"]},{"name":"B2","modules":["OLB 004-1","OLB 002-1","OLB 104-1","OLB 102-1","OLB 204-1","OLB 202-1","OLB 304-1","OLB 302-1","OLB 105-2","OLB 205-2","OLB 203-2","OLB 202-2","OLB 303-2","OLB 302-2","OLB 005-2","OLB 003-2","OLB 002-2","OLB 103-2","OLB 102-2","OLB 003-1","OLB 103-1","OLB 203-1","OLB 303-1","OLB 001-1","OLB 101-1","OLB 201-1","OLB 301-1","OLB 001-2","OLB 101-2","OLB 201-2","OLB 301-2","OLB 305-2","OLB 403-2","OLB 402-2","OLB 204-2","OLB 304-2","OLB 004-2","OLB 104-2","OLB 401-1","OLB 401-2","OLB 404-3","OLB 403-1","OLB 402-1","OLB 404-1","OLB 404-2"]},{"name":"C","modules":["OLB 016-2","OLB 015-2","OLB 014-2","OLB 013-2","OLB 116-2","OLB 115-2","OLB 114-2","OLB 113-2","OLB 216-2","OLB 215-2","OLB 214-2","OLB 213-2","OLB 313-3","OLB 312-3","OLB 311-2","OLB 017-2","OLB 018-2","OLB 019-2","OLB 117-2","OLB 118-2","OLB 119-2","OLB 217-2","OLB 218-2","OLB 219-2","OLB 314-3","OLB 315-2","OLB 015-1","OLB 014-1","OLB 115-1","OLB 114-1","OLB 215-1","OLB 214-1","OLB 019-1","OLB 119-1","OLB 219-1","OLB 315-1","OLB 013-1","OLB 113-1","OLB 213-1","OLB 311-1","OLB 018-1","OLB 118-1","OLB 218-1","OLB 017-1","OLB 117-1","OLB 217-1","OLB 016-1","OLB 116-1","OLB 216-1","OLB 313-2","OLB 312-2","OLB 406-2","OLB 405-2","OLB 407-2","OLB 313-1","OLB 314-1","OLB 314-2","OLB 312-1","OLB 405-1","OLB 406-1","OLB 407-1"]}];
@@ -170,10 +184,11 @@ const PROJECTS={
 const PERFORMERS=['Edgars Rumbenieks','Edgars Kutovskis','Andrejs Bekčevs','Kristians Vēveris-Bajinskis'];
 
 // ========== PLUMBING SETTINGS ==========
-// What is counted: Plumbing and Sanitary Fixtures only (products coming out of the floor / through the wall);
-// drain, water and heating fittings built into the module are NOT counted (Mārtiņš, 2026-12-17).
-// The material list per type, and which list each module uses, come from the Excel file (filled by Anete):
-//   table SanMateriali (Materiālu tips, Nr., Kategorija, Materiāls, …, Daudzums, Aktīvs) and SanModuli (Modulis, Materiālu tips, Nodots).
+// What is counted (Mārtiņš, 2026-12-23): sanitary fixtures + devices (thermostats, heating controller, manifold, actuators, fan, facade grille);
+// pipes, fittings, ducts, insulation, clamps are NOT counted. It is set in Excel: SanMateriali column Aktīvs (Jā / Nē).
+// Column "Kas liek" = Elektriķis: installed by electricians, still marked here.
+// The lists come from the HVAC specification PDFs (Plumber's Copy) through Claude's script:
+//   table SanMateriali (Materiālu tips, Nr., Sistēma, Kategorija, Materiāls, …, Daudzums, Aktīvs, Kas liek) and SanModuli (Modulis, Materiālu tips, PDF datums, Nodots).
 // Each module is saved as {module} Santehnika/santehnika_{slug}.json (with the full history of every tap);
 // the app then mirrors the latest state into table SanUzskaite (one row per module × material, rows made by Claude's script).
 const SUBFOLDER=' Santehnika';
@@ -204,16 +219,6 @@ function encPath(p){return p.split('/').map(encodeURIComponent).join('/');}
 function safeName(s){return String(s||'').replace(/[\\/:*?"<>|#%]/g,'-').replace(/\s+/g,' ').trim().slice(0,40);}
 function modDir(mod){return `Nordic_QC3/${proj().folder}/${modFolderPath(proj(),mod)}/${mod}${SUBFOLDER}`;}
 function jsonName(mod){return `santehnika_${slug(mod)}.json`;}
-
-// Only wet modules have plumbing fixtures: the project's module list is narrowed at start-up
-// (block order and block folder numbers stay the same — every block keeps its place, even if empty).
-function isWet(cfg,m){return /·\s*wet\b/.test((cfg.info&&cfg.info[m])||'');}
-function wetOnly(cfg){
-  if(!cfg.groups||!cfg.info)return cfg;
-  const groups=cfg.groups.map(g=>({name:g.name,modules:g.modules.filter(m=>isWet(cfg,m))}));
-  return Object.assign({},cfg,{groups,modules:groups.flatMap(g=>g.modules)});
-}
-Object.keys(SAN_PROJECTS).forEach(k=>{if(PROJECTS[k])PROJECTS[k]=wetOnly(PROJECTS[k]);});
 
 // ========== UI HELPERS (shared with HVAC) ==========
 function showToast(msg){
@@ -262,16 +267,18 @@ async function pkcePair(){
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier));
   return {verifier,challenge:b64(new Uint8Array(digest))};
 }
-async function handleConnect(){
+async function handleConnect(pickAccount){
   if(msConnected){setStatus('Already connected.');return;}
-  if(localStorage.getItem(LS_RT)){
+  if(localStorage.getItem(LS_RT)&&pickAccount!==true){
     try{saveMsTokens(await refreshMsToken());msConnected=true;updateConnectBtn();await setupAndLoad();return;}
     catch(e){if(/invalid_grant|AADSTS/i.test(e.message))localStorage.removeItem(LS_RT);}
   }
   const {verifier,challenge}=await pkcePair();
   sessionStorage.setItem('san_pkce_verifier',verifier);
+  if(VIEW)sessionStorage.setItem('san_view_login',VIEW.key);
   const params=new URLSearchParams({client_id:MS_CLIENT_ID,response_type:'code',redirect_uri:MS_REDIRECT_URI,
     scope:MS_SCOPES.join(' ')+' offline_access',code_challenge:challenge,code_challenge_method:'S256',response_mode:'query',state:LOGIN_STATE});
+  if(pickAccount===true)params.set('prompt','select_account');
   location.href=`https://login.microsoftonline.com/${MS_TENANT_ID}/oauth2/v2.0/authorize?${params}`;
 }
 async function tokenCall(body){
@@ -308,7 +315,7 @@ async function graphRequest(path,options={}){
 }
 async function graphBytes(itemId){
   const token=await ensureToken();
-  const res=await fetch(`${GRAPH_BASE}/me/drive/items/${itemId}/content`,{headers:{Authorization:`Bearer ${token}`}});
+  const res=await fetch(`${GRAPH_BASE}${DRIVE}/items/${itemId}/content`,{headers:{Authorization:`Bearer ${token}`}});
   if(!res.ok)throw new Error('Download '+res.status);
   return new Uint8Array(await res.arrayBuffer());
 }
@@ -322,6 +329,7 @@ async function graphUpload(parentId,name,body,contentType,conflict='replace'){
 function updateConnectBtn(){
   const b=document.getElementById('connect-btn');
   b.textContent=msConnected?'✓ OneDrive connected':'⬤ Connect OneDrive';b.classList.toggle('connected',msConnected);
+  document.getElementById('viewlink-btn').style.display=msConnected&&!VIEW?'':'none';
 }
 async function ensureFolder(parentId,name){
   const key=parentId+'/'+name;if(folderCache[key])return folderCache[key];
@@ -342,14 +350,80 @@ async function setupAndLoad(){
   setStatus('Setting up OneDrive...');
   try{
     folderCache={};
-    const root=await ensureFolder('root','Nordic_QC3');rootFolderId=root.id;
     try{const me=await graphRequest('/me?$select=mail,userPrincipalName');currentUserEmail=(me.mail||me.userPrincipalName||'').toLowerCase();}catch(e){}
     document.getElementById('connect-btn').title=currentUserEmail;
+    // The folder is only looked up, never created: another person's account must not get an empty Nordic_QC3
+    try{
+      rootFolderId=VIEW?(await graphRequest(`${DRIVE}/items/${VIEW.folder}?$select=id`)).id:(await graphRequest('/me/drive/root:/Nordic_QC3?$select=id')).id;
+      await graphRequest(drivePath('Nordic_QC3/'+proj().folder)+'?$select=id');
+    }catch(e){
+      if(e.status!==404&&e.status!==403)throw e;
+      rootFolderId=null;msConnected=false;updateConnectBtn();wrongAccount();return;
+    }
     await loadProject();
   }catch(e){setStatus('OneDrive error: '+e.message);console.error(e);}
 }
 
+function wrongAccount(){
+  const who=currentUserEmail?` (${esc(currentUserEmail)})`:'';
+  setStatus(VIEW?'No access to the shared folder.':'This account has no project data.');
+  showModal(VIEW?'No access to the shared folder':'Wrong OneDrive account',
+    VIEW?`The account you signed in with${who} cannot open the folder <b>Nordic_QC3</b>. Ask the QC inspector to share it with you (view is enough), or use another account.`
+        :`The account you signed in with${who} does not hold the project data. On the plumbers' tablet use the same account as in the HVAC app. If you only want to look, ask the QC inspector for the <b>view link</b>.`,
+    [{label:'Sign in with another account',style:'primary',fn:()=>handleConnect(true)},{label:'Close',style:'plain'}]);
+}
+async function showViewLink(){
+  try{
+    const f=await graphRequest('/me/drive/root:/Nordic_QC3?$select=id,parentReference');
+    const link=`${APP_DIR}santehnika.html?view=${f.parentReference.driveId}~${f.id}`;
+    let ok=false;try{await navigator.clipboard.writeText(link);ok=true;}catch(e){}
+    showModal('View link',`${ok?'Copied. ':''}Send it to a colleague who only looks. It works only for people the folder <b>Nordic_QC3</b> is shared with; they sign in with their own account and cannot change anything.
+      <textarea readonly onclick="this.select()" style="width:100%;height:90px;margin-top:10px;font-size:12px;padding:8px">${esc(link)}</textarea>`,[{label:'Close',style:'plain'}]);
+  }catch(e){setStatus('View link error: '+e.message);}
+}
+
 // ========== EXCEL: material lists (read) ==========
+// View-only: the Excel web API needs write permission, so the file is downloaded and its tables are read here (.xlsx = zip of XML files)
+async function xlsxTables(names){
+  const cfg=SAN_PROJECTS[currentProject],res=await sanFetch(GRAPH_BASE+drivePath(cfg.xlsx)+':/content',{headers:{Authorization:'Bearer '+await ensureToken()},cache:'no-store'});
+  if(!res.ok)throw new Error(res.status===404?'Excel file not found':'Excel file '+res.status);
+  const buf=await res.arrayBuffer(),dv=new DataView(buf),files={},td=new TextDecoder();
+  let e=buf.byteLength-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error('Excel file cannot be read');
+  for(let i=0,p=dv.getUint32(e+16,true),n=dv.getUint16(e+10,true);i<n;i++){
+    const nl=dv.getUint16(p+28,true);
+    files[td.decode(new Uint8Array(buf,p+46,nl))]={m:dv.getUint16(p+10,true),size:dv.getUint32(p+20,true),at:dv.getUint32(p+42,true)};
+    p+=46+nl+dv.getUint16(p+30,true)+dv.getUint16(p+32,true);
+  }
+  const xml=async name=>{
+    const f=files[name];if(!f)return null;
+    const data=new Uint8Array(buf,f.at+30+dv.getUint16(f.at+26,true)+dv.getUint16(f.at+28,true),f.size);
+    const txt=f.m===0?td.decode(data):await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    return new DOMParser().parseFromString(txt,'application/xml');
+  };
+  const els=(n,t)=>[...n.getElementsByTagNameNS('*',t)];
+  const text=n=>els(n,'t').filter(t=>t.parentNode.localName!=='rPh').map(t=>t.textContent).join('');
+  const ssx=await xml('xl/sharedStrings.xml'),ss=ssx?els(ssx,'si').map(text):[],out={};
+  for(const rn of Object.keys(files)){
+    const sm=/^xl\/worksheets\/_rels\/(.+)\.rels$/.exec(rn);if(!sm)continue;
+    for(const rel of els(await xml(rn),'Relationship')){
+      if(!/\/table$/.test(rel.getAttribute('Type')||''))continue;
+      const tx=await xml('xl/tables/'+rel.getAttribute('Target').split('/').pop());if(!tx)continue;
+      const name=tx.documentElement.getAttribute('displayName');if(!names.includes(name))continue;
+      const r=/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/.exec(tx.documentElement.getAttribute('ref'));if(!r)continue;
+      const c0=colNum(r[1]),r0=+r[2],w=colNum(r[3])-c0+1,V=Array.from({length:+r[4]-r0+1},()=>Array(w).fill(''));
+      els(await xml('xl/worksheets/'+sm[1]),'c').forEach(c=>{
+        const a=/^([A-Z]+)(\d+)$/.exec(c.getAttribute('r')||'');if(!a)return;
+        const y=+a[2]-r0,x=colNum(a[1])-c0;if(y<0||y>=V.length||x<0||x>=w)return;
+        const t=c.getAttribute('t'),v=els(c,'v')[0],s=v?v.textContent:'';
+        V[y][x]=t==='s'?ss[+s]??'':t==='inlineStr'?text(c):t==='str'||t==='e'||t==='b'||s===''?s:Number(s);
+      });
+      const hdr=V[0].map(h=>String(h).trim());out[name]={V,hdr,col:n=>hdr.indexOf(n)};
+    }
+  }
+  names.forEach(n=>{if(!out[n])throw new Error(`Excel table ${n} not found`);});
+  return out;
+}
 async function sanFetch(url,opts){   // OneDrive answers 429/503 when busy: wait (Retry-After) and try again
   for(let a=0;;a++){
     if(a&&opts&&opts.headers)opts.headers.Authorization='Bearer '+await ensureToken();
@@ -377,25 +451,27 @@ async function xlsTable(b,name){
 }
 function colNum(s){let n=0;for(const ch of s)n=n*26+ch.charCodeAt(0)-64;return n;}
 function colName(n){let s='';while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);}return s;}
-function xlsCacheKey(){return 'san_xls_v1_'+currentProject;}
+function xlsCacheKey(){return (VIEW?'san_view_xls_v1_':'san_xls_v1_')+currentProject;}
 async function loadMaterials(){
   try{
-    const b=await xlsBase();
-    const tm=await xlsTable(b,SAN_T.mat),tmo=await xlsTable(b,SAN_T.mod);
+    let tm,tmo;
+    if(VIEW){const t=await xlsxTables([SAN_T.mat,SAN_T.mod]);tm=t[SAN_T.mat];tmo=t[SAN_T.mod];}
+    else{const b=await xlsBase();tm=await xlsTable(b,SAN_T.mat);tmo=await xlsTable(b,SAN_T.mod);}
     const need=['Materiālu tips','Nr.','Kategorija','Materiāls','Daudzums'];
     need.forEach(n=>{if(tm.col(n)<0)throw new Error(`Excel: column "${n}" not found in ${SAN_T.mat}`);});
     if(tmo.col('Modulis')<0||tmo.col('Materiālu tips')<0)throw new Error(`Excel: columns Modulis / Materiālu tips not found in ${SAN_T.mod}`);
     const g=(row,n)=>{const i=tm.col(n);return i<0?'':row[i];};
-    const mats={};
+    const mats={},vent={};
     for(let r=1;r<tm.V.length;r++){const row=tm.V[r];
       const t=String(g(row,'Materiālu tips')).trim(),nr=Number(g(row,'Nr.'));if(!t||!nr)continue;
+      if(/^ventilation/i.test(String(g(row,'Sistēma'))))vent[t]=1;   // module with ventilation ducts → overview photo asked
       if(/^n[eē]$/i.test(String(g(row,'Aktīvs')).trim()))continue;
       (mats[t]=mats[t]||[]).push({nr,cat:String(g(row,'Kategorija')),name:String(g(row,'Materiāls')),spec:String(g(row,'Specifikācija')),
-        manuf:String(g(row,'Ražotājs')),code:String(g(row,'Artikuls')),unit:String(g(row,'Mērv.')),qty:Number(g(row,'Daudzums'))||1});}
+        manuf:String(g(row,'Ražotājs')),code:String(g(row,'Artikuls')),unit:String(g(row,'Mērv.')),qty:Number(g(row,'Daudzums'))||1,el:/^elektr/i.test(String(g(row,'Kas liek')).trim())});}
     Object.values(mats).forEach(a=>a.sort((x,y)=>x.nr-y.nr));
-    const modType={};
-    for(let r=1;r<tmo.V.length;r++){const m=String(tmo.V[r][tmo.col('Modulis')]).trim(),t=String(tmo.V[r][tmo.col('Materiālu tips')]).trim();if(m)modType[m]=t;}
-    xls={mats,modType,loadedAt:Date.now(),error:''};
+    const modType={},modPdf={},ip=tmo.col('PDF datums');
+    for(let r=1;r<tmo.V.length;r++){const m=String(tmo.V[r][tmo.col('Modulis')]).trim(),t=String(tmo.V[r][tmo.col('Materiālu tips')]).trim();if(m){modType[m]=t;if(ip>=0&&tmo.V[r][ip]!=='')modPdf[m]=1;}}
+    xls={mats,vent,modType,modPdf:ip>=0?modPdf:null,loadedAt:Date.now(),error:''};
     try{localStorage.setItem(xlsCacheKey(),JSON.stringify(xls));}catch(e){}
   }catch(e){
     console.warn('materials',e);
@@ -404,10 +480,12 @@ async function loadMaterials(){
   }
 }
 function modTypeOf(mod){return (xls&&xls.modType&&xls.modType[mod])||'';}
+function hasVent(mod){return !!(xls&&xls.vent&&xls.vent[modTypeOf(mod)]);}
+function noPdf(mod){return !!(xls&&xls.modPdf&&!xls.modPdf[mod]);}   // the module's own specification is not on the server yet
 function itemsOf(mod){const t=modTypeOf(mod);return (t&&xls&&xls.mats[t])||[];}
 
 // ========== LOAD module files (one request per 20 modules; download only changed files) ==========
-function cacheKey(p){return 'san_v1_'+(p||currentProject);}
+function cacheKey(p){return (VIEW?'san_view_v1_':'san_v1_')+(p||currentProject);}
 // the list of modules with unsaved taps is kept too, so a reload without internet does not lose them
 function saveCache(){try{localStorage.setItem(cacheKey(),JSON.stringify(modData[currentProject]||{}));localStorage.setItem(cacheKey()+'_dirty',JSON.stringify(dirtyMods));}catch(e){}}
 function loadCache(){
@@ -428,7 +506,7 @@ async function loadProject(){
     const mods=PROJECTS[pk].modules,old=modData[pk]||{},lists={};
     for(let i=0;i<mods.length;i+=20){
       const chunk=mods.slice(i,i+20);
-      const reqs=chunk.map((m,j)=>({id:String(j),method:'GET',url:`/me/drive/root:/${encPath(modDir(m))}:/children?$select=id,name,eTag,file,parentReference&$top=200`}));
+      const reqs=chunk.map((m,j)=>({id:String(j),method:'GET',url:`${drivePath(modDir(m))}:/children?$select=id,name,eTag,file,parentReference&$top=200`}));
       let resps;
       try{resps=(await graphRequest('/$batch',{method:'POST',body:JSON.stringify({requests:reqs})})).responses;}
       catch(e){resps=await Promise.all(reqs.map(r=>graphRequest(r.url).then(b=>({id:r.id,status:200,body:b})).catch(err=>({id:r.id,status:err.status||500}))));}
@@ -436,7 +514,7 @@ async function loadProject(){
       setStatus(`Syncing with OneDrive... ${Math.min(i+20,mods.length)}/${mods.length}`);
     }
     const fresh={};let failed=0;
-    const getJson=async(it)=>{const t=await graphRequest(`/me/drive/items/${it.id}/content`);return typeof t==='string'?JSON.parse(t.replace(/^﻿/,'')):t;};
+    const getJson=async(it)=>{const t=await graphRequest(`${DRIVE}/items/${it.id}/content`);return typeof t==='string'?JSON.parse(t.replace(/^﻿/,'')):t;};
     await Promise.all(mods.map(async m=>{
       const ls=lists[m];if(!ls)return;
       if(ls.error){if(old[m])fresh[m]=old[m];failed++;return;}
@@ -484,7 +562,7 @@ function modSummary(mod){
   return {n:list.length,ok,miss,dmg,open:list.length-ok-miss-dmg,ho:d&&d.data&&d.data.handed_over};
 }
 
-// ========== OVERVIEW (wet modules by block) ==========
+// ========== OVERVIEW (modules by block) ==========
 function modOpenFromSearch(m){openModule(m);}
 function renderOverview(){
   const w=document.getElementById('ov-wrap'),cfg=proj();
@@ -509,7 +587,7 @@ function renderOverview(){
 
 // ========== MODULE (material list) ==========
 function openModule(mod){
-  if(!itemsOf(mod).length){alert(`${mod}: no material list for type "${modTypeOf(mod)||'?'}" yet.\nAnete adds it in the Excel file (sheet Materiāli).`);return;}
+  if(!itemsOf(mod).length){alert(`${mod}: no material list for type "${modTypeOf(mod)||'?'}" yet.\nIt comes from the HVAC specification PDF of the module.`);return;}
   cur={mod};showView('module');renderModule();history.pushState({v:'module'},'','');
 }
 function performer(){try{return localStorage.getItem('san_performer')||'';}catch(e){return '';}}
@@ -531,50 +609,54 @@ function renderModule(){
     const ph=(it.photos||[]);
     return head+`<div class="it ${st}" id="it-${m.nr}">
       <div class="it-top"><div class="it-nr">${m.nr}</div>
-        ${m.code?`<img class="it-img none" data-mat="${esc(matImgName(m.code))}" alt="" onclick="openMatImg(this)"/>`:''}
-        <div class="it-txt"><div class="it-name">${esc(m.name)}</div>
-          <div class="it-spec">${esc([m.spec,m.manuf,m.code].filter(Boolean).join(' · '))}</div></div>
+        <img class="it-img none" data-mat="${esc(matImgName(m))}" alt="" onclick="openMatImg(this)"/>
+        <div class="it-txt"><div class="it-name">${esc(m.name)}${m.el?' <span class="chip el">⚡ Electrician</span>':''}</div>
+          <div class="it-spec">${esc([m.spec,m.manuf,m.code].filter(x=>x&&!/^[0-]$/.test(x)).join(' · '))}</div></div>
         <div class="it-qty">${m.qty} ${esc(m.unit||'pcs')}</div></div>
-      <div class="st-btns">${Object.keys(ST).map(k=>`<button class="st-btn ${k}${st===k?' on':''}" onclick="tapStatus(${m.nr},'${k}')">${ST[k].b}</button>`).join('')}</div>
+      ${VIEW?`<div class="view-tag ${st}">${st?ST[st].l:'Not marked'}${m.qty>1?` · ${built} / ${m.qty}`:''}</div>${it.comment?`<div style="margin-top:6px;font-size:14px">💬 ${esc(it.comment)}</div>`:''}`:`<div class="st-btns">${Object.keys(ST).map(k=>`<button class="st-btn ${k}${st===k?' on':''}" onclick="tapStatus(${m.nr},'${k}')">${ST[k].b}</button>`).join('')}</div>
       ${m.qty>1?`<div class="qty-row">Installed: <button onclick="tapBuilt(${m.nr},-1)">−</button><b>${built} / ${m.qty}</b><button onclick="tapBuilt(${m.nr},1)">+</button></div>`:''}
       <div class="it-bottom"><input type="text" placeholder="Comment (missing / damaged …)" value="${esc(it.comment||'')}" onchange="setComment(${m.nr},this.value)"/>
-        <button class="ph-btn" title="Photo" onclick="openPhotoModal(${m.nr})">📷</button></div>
+        <button class="ph-btn" title="Photo" onclick="openPhotoModal(${m.nr})">📷</button></div>`}
       ${ph.length?`<div class="ph-row">${photoThumbs(ph,m.nr)}</div>`:''}
       ${it.at?`<div class="it-meta">${st?ST[st].l:'Not marked'} · ${esc(it.by||'')} · ${fmtDT(it.at)}</div>`:''}
     </div>`;
   }).join('');
-  const mph=(d&&d.module_photos)||[];
+  const mph=(d&&d.module_photos)||[],vph=(d&&d.vent_photos)||[];
   c.innerHTML=`<div class="form-card"><h3>🚿 ${esc(mod)} <span style="font-weight:400;color:#666;font-size:12px">${esc(modInfoText(proj(),mod))} · list ${esc(modTypeOf(mod))}</span>
       <span class="save-ind" id="save-ind"></span></h3>
-    <div class="who" id="who"><label>Performed by</label>
-      <select onchange="setPerformer(this.value)"><option value="">— choose your name —</option>${PERFORMERS.map(p=>`<option${p===who?' selected':''}>${esc(p)}</option>`).join('')}</select></div>
+    ${VIEW?'':`<div class="who" id="who"><label>Performed by</label>
+      <select onchange="setPerformer(this.value)"><option value="">— choose your name —</option>${PERFORMERS.map(p=>`<option${p===who?' selected':''}>${esc(p)}</option>`).join('')}</select></div>`}
     <div class="sum-line"><b>${s.ok}/${s.n}</b> installed${s.miss?` · <b style="color:#9a5a00">${s.miss}</b> missing`:''}${s.dmg?` · <b style="color:#c62828">${s.dmg}</b> damaged`:''}${s.open?` · ${s.open} not marked`:''}</div>
     <div class="mod-bar"><div style="width:${s.n?Math.round(100*s.ok/s.n):0}%"></div></div>
+    ${noPdf(mod)?`<div class="warn-box" style="margin:10px 0 0">The specification PDF of this module is not on the server yet — this is the usual list for type ${esc(modTypeOf(mod))}.</div>`:''}
     ${rows}</div>
+  ${hasVent(mod)?`<div class="form-card"><h3>💨 Ventilation photo</h3>
+    <div class="sum-line">${vph.length?'':'<b style="color:#9a5a00">No photo yet.</b> '}Overview of the ducts before they are closed.</div>
+    <div class="ph-row">${photoThumbs(vph,-1)}${VIEW?'':'<button class="ph-btn" style="width:84px;height:63px" onclick="openPhotoModal(-1)">📷</button>'}</div></div>`:''}
   <div class="form-card"><h3>📷 Module photos</h3>
-    <div class="ph-row">${photoThumbs(mph,0)}<button class="ph-btn" style="width:84px;height:63px" onclick="openPhotoModal(0)">📷</button></div></div>
+    <div class="ph-row">${photoThumbs(mph,0)}${VIEW?(mph.length?'':'<span style="color:#999;font-size:13px">No photos</span>'):'<button class="ph-btn" style="width:84px;height:63px" onclick="openPhotoModal(0)">📷</button>'}</div></div>
   <div class="form-card"><h3>📦 Hand over module</h3>
-    <div class="ho-box">${ho?`<div class="t">Handed over <b>${fmtD(ho.date)}</b>${ho.by?' by '+esc(ho.by):''}. Everything not installed is on the list <b>„Pārceļas uz objektu”</b> in Excel.</div>
+    <div class="ho-box">${VIEW?`<div class="t">${ho?`Handed over <b>${fmtD(ho.date)}</b>${ho.by?' by '+esc(ho.by):''}`:'Not handed over yet'}</div>`:ho?`<div class="t">Handed over <b>${fmtD(ho.date)}</b>${ho.by?' by '+esc(ho.by):''}. Everything not installed is on the list <b>„Pārceļas uz objektu”</b> in Excel.</div>
       <button class="btn-secondary" onclick="undoHandOver()">Cancel hand-over</button>`
      :`<div class="t">When the module leaves the plumbers, press <b>Hand over</b>: everything not installed goes to the list <b>„Pārceļas uz objektu”</b> (to take to the site).</div>
       <button class="btn-primary" onclick="handOver()">Hand over module</button>`}</div></div>`;
   window.scrollTo(0,y);
   c.querySelectorAll('img[data-pid]').forEach(img=>loadThumb(img,img.dataset.pid));
   loadMatImgs(c);
-  showSaveState();
+  if(!VIEW)showSaveState();
 }
 
-// ========== MATERIAL PICTURES (from Anete's material register) ==========
-// One picture per product code: {project folder}/Santehnika/Materialu_bildes/{code}.jpg (code without spaces and signs,
+// ========== MATERIAL PICTURES (from the HVAC specification PDFs) ==========
+// One picture per product code: {project folder}/Santehnika/Materialu_bildes/{code}.jpg (code without spaces and signs; no code: name_specification,
 // e.g. "03 392 06 99" → 033920699.jpg). Kept in the tablet's cache (also shown without internet); refreshed when the file changes.
 const MAT_CACHE='san-mat-img-v1',MAT_ETAGS='san_mat_etags';
 let matList=null,matListAt=0,matListP=null;const matUrls={};
-function matImgName(code){return String(code||'').replace(/[^A-Za-z0-9._-]/g,'')+'.jpg';}
+function matImgName(m){const c=String(m.code||'').replace(/[^A-Za-z0-9._-]/g,'');return (/[A-Za-z1-9]/.test(c)?c:(m.name+'_'+(m.spec||'')).replace(/[^A-Za-z0-9]/g,''))+'.jpg';}   // no code (e.g. Rosette): name + specification
 function matDir(){const x=(SAN_PROJECTS[currentProject]||{}).xlsx||'';return x.slice(0,x.lastIndexOf('/'))+'/Materialu_bildes';}
 async function matListGet(){   // name -> {id,eTag}; read again at most every 10 min
   if(matList&&Date.now()-matListAt<600000)return matList;
   if(!matListP)matListP=(async()=>{
-    try{const r=await graphRequest(`/me/drive/root:/${encPath(matDir())}:/children?$select=id,name,eTag&$top=999`);
+    try{const r=await graphRequest(`${drivePath(matDir())}:/children?$select=id,name,eTag&$top=999`);
       const m={};(r.value||[]).forEach(f=>{m[f.name]={id:f.id,eTag:f.eTag};});matList=m;matListAt=Date.now();}
     catch(e){if(!matList)matList=null;}
     finally{matListP=null;}
@@ -592,7 +674,7 @@ async function matImgUrl(name){
   if(hit&&(!f||f.eTag===et[name]))return matUrls[name]=URL.createObjectURL(await hit.blob());   // cached and unchanged (or offline)
   if(!f)return null;
   const token=await ensureToken();
-  const r=await fetch(`${GRAPH_BASE}/me/drive/items/${f.id}/content`,{headers:{Authorization:`Bearer ${token}`}});
+  const r=await fetch(`${GRAPH_BASE}${DRIVE}/items/${f.id}/content`,{headers:{Authorization:`Bearer ${token}`}});
   if(!r.ok)return null;
   const b=await r.blob();
   if(cache)try{await cache.put(key,new Response(b,{headers:{'Content-Type':'image/jpeg'}}));et[name]=f.eTag;localStorage.setItem(MAT_ETAGS,JSON.stringify(et));}catch(e){}
@@ -610,7 +692,7 @@ function openMatImg(img){
 function photoThumbs(ph,nr){
   return ph.map((p,i)=>`<div class="photo-thumb" onclick="openPhoto('${p.id||''}')">${p.id?`<img data-pid="${p.id}" alt=""/>`:`<img src="${p.preview||''}" alt=""/><div class="up">${p.failed?'Failed':'Saving…'}</div>`}
     ${opqIsPending(p.id)?'<div class="up" style="inset:auto 0 0 0;background:rgba(255,241,214,.92);color:#7a4b00;font-size:10px;padding:1px">⏳ on tablet</div>':''}
-    ${p.id?`<button class="rm" onclick="event.stopPropagation();removePhoto(${nr},${i})">✕</button>`:''}</div>`).join('');
+    ${p.id&&!VIEW?`<button class="rm" onclick="event.stopPropagation();removePhoto(${nr},${i})">✕</button>`:''}</div>`).join('');
 }
 
 // ========== TAPS (each change is saved at once) ==========
@@ -657,7 +739,7 @@ function undoHandOver(){
 
 // ========== SAVE (module JSON, If-Match; queued) ==========
 let dirtyMods={},saveTimer=null,saveBusy=false,saveErr='';
-function markDirty(mod){dirtyMods[mod]=true;saveCache();clearTimeout(saveTimer);saveTimer=setTimeout(saveAll,700);showSaveState();}
+function markDirty(mod){if(VIEW)return;dirtyMods[mod]=true;saveCache();clearTimeout(saveTimer);saveTimer=setTimeout(saveAll,700);showSaveState();}
 function showSaveState(){
   const el=document.getElementById('save-ind');if(!el)return;
   const pend=Object.keys(dirtyMods).length;
@@ -685,6 +767,7 @@ async function writeModuleJson(mod){
   const it=await res.json();e.fileId=it.id;e.eTag=it.eTag;e.folderId=it.parentReference&&it.parentReference.id;
 }
 async function saveAll(){
+  if(VIEW)return;
   if(saveBusy){clearTimeout(saveTimer);saveTimer=setTimeout(saveAll,700);return;}
   if(!msConnected){saveErr='not connected';showSaveState();return;}
   saveBusy=true;showSaveState();
@@ -712,7 +795,7 @@ async function saveAll(){
 // ========== EXCEL: mirror the latest state into SanUzskaite / SanModuli ==========
 // Never overwrites a value typed by hand: a cell is written only if it is empty or still holds what this app wrote last.
 let syncTimer=null,syncBusy=false,syncAgain=false,syncLastSig='';
-function syncSchedule(delay=4000){if(!msConnected)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncRun,delay);}
+function syncSchedule(delay=4000){if(!msConnected||VIEW)return;clearTimeout(syncTimer);syncTimer=setTimeout(syncRun,delay);}
 function xlSerial(local){   // 'YYYY-MM-DD' or 'YYYY-MM-DDTHH:MM[:SS]' (tablet local time) → Excel serial
   const m=/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2}))?)?/.exec(local||'');if(!m)return '';
   const v=(Date.UTC(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0))-Date.UTC(1899,11,30))/864e5;
@@ -728,7 +811,7 @@ function syncDesired(){
   const rows={},mods={},pd=modData[currentProject]||{};
   Object.keys(pd).forEach(mod=>{
     const d=pd[mod]&&pd[mod].data;if(!d)return;
-    const t=d.type||modTypeOf(mod);
+    const t=modTypeOf(mod)||d.type;
     Object.keys(d.items||{}).forEach(nr=>{const it=d.items[nr];
       const lastPh=(it.photos||[]).filter(p=>p.webUrl).slice(-1)[0];
       if(!it.status&&!it.built&&!it.comment&&!lastPh){rows[`${mod}|${t}|${nr}`]=['','','','','',''];return;}   // cleared → empty row
@@ -756,7 +839,7 @@ async function syncRun(){
       const curV=ci.map(i=>tu.V[r][i]),newV=want.rows[key].slice();let change=false;
       for(let j=0;j<XC_ROW.length;j++){
         const mk=key+'|'+XC_ROW[j],empty=curV[j]===''||curV[j]==null;
-        if(same(curV[j],newV[j]))continue;
+        if(same(curV[j],newV[j])){if(!empty)mine[mk]=curV[j];continue;}   // already equal → may be updated later (also after the list was renamed)
         if(!(empty||(mk in mine&&same(mine[mk],curV[j])))){newV[j]=curV[j];kept++;continue;}   // typed by hand → keep
         change=true;
       }
@@ -794,7 +877,7 @@ async function loadThumb(img,id){
     if(opqIsPending(id)){const u=await opqUrl(id);if(u)img.src=u;return;}   // still only on the tablet
     if(!thumbCache[id]){
       const token=await ensureToken();
-      const r=await fetch(`${GRAPH_BASE}/me/drive/items/${id}/thumbnails/0/medium/content`,{headers:{Authorization:`Bearer ${token}`}});
+      const r=await fetch(`${GRAPH_BASE}${DRIVE}/items/${id}/thumbnails/0/medium/content`,{headers:{Authorization:`Bearer ${token}`}});
       if(!r.ok)throw 0;thumbCache[id]=URL.createObjectURL(await r.blob());
     }
     img.src=thumbCache[id];
@@ -806,14 +889,14 @@ async function openPhoto(id){
   if(opqIsPending(id)){im.src=(await opqUrl(id))||'';return;}
   try{const b=await graphBytes(id);im.src=URL.createObjectURL(new Blob([b],{type:'image/jpeg'}));}catch(e){}
 }
-function photoLabel(){if(!cur)return '';if(!photoNr)return 'module';const m=itemDef(cur.mod,photoNr);return m?`${m.nr}. ${m.name}`:'';}
+function photoLabel(){if(!cur)return '';if(!photoNr)return 'module';if(photoNr<0)return 'ventilation';const m=itemDef(cur.mod,photoNr);return m?`${m.nr}. ${m.name}`:'';}
 function showPhotoModal(){
   const t=document.getElementById('photo-modal-title'),d=document.getElementById('photo-modal-done');
   if(photoSession>0){t.textContent=`✓ ${photoSession} photo${photoSession>1?'s':''} added (${photoLabel()}) — take another?`;d.textContent='Done ✓';d.style.background='#e8f5ef';d.style.color='#1D9E75';d.style.fontWeight='700';}
   else{t.textContent=`Add photo — ${photoLabel()}`;d.textContent='Cancel';d.style.background='#f5f5f5';d.style.color='#666';d.style.fontWeight='400';}
   document.getElementById('photo-modal').style.display='flex';
 }
-function openPhotoModal(nr){if(needPerformer())return;photoNr=nr;photoSession=0;photoSessionOpen=true;showPhotoModal();}
+function openPhotoModal(nr){if(VIEW||needPerformer())return;photoNr=nr;photoSession=0;photoSessionOpen=true;showPhotoModal();}
 function photoModalChoose(t){document.getElementById('photo-modal').style.display='none';document.getElementById(t==='camera'?'camera-input':'file-input').click();}
 function closePhotoModal(){photoSessionOpen=false;photoSession=0;document.getElementById('photo-modal').style.display='none';}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&photoSessionOpen)setTimeout(()=>{if(photoSessionOpen)showPhotoModal();},300);});
@@ -827,11 +910,11 @@ async function shrinkImage(file,max=1600){
     return await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));
   }finally{URL.revokeObjectURL(url);}
 }
-function photoList(d,nr){if(!nr)return d.module_photos=d.module_photos||[];const it=d.items[nr]=d.items[nr]||{};return it.photos=it.photos||[];}
+function photoList(d,nr){if(!nr)return d.module_photos=d.module_photos||[];if(nr<0)return d.vent_photos=d.vent_photos||[];const it=d.items[nr]=d.items[nr]||{};return it.photos=it.photos||[];}
 async function onPhotoFiles(e){
   const files=[...e.target.files];e.target.value='';
   if(!files.length||!cur)return;
-  const mod=cur.mod,nr=photoNr,d=modDataOf(mod),def=nr?itemDef(mod,nr):null;
+  const mod=cur.mod,nr=photoNr,d=modDataOf(mod),def=nr>0?itemDef(mod,nr):null,what=nr<0?'ventilation':'module';
   photoSession+=files.length;if(photoSessionOpen)showPhotoModal();
   for(const f of files){
     const ph={id:null,preview:URL.createObjectURL(f),name:''};
@@ -839,8 +922,8 @@ async function onPhotoFiles(e){
     photoUploadsInFlight++;
     try{
       // stored on the tablet first (OFFLINE PHOTOS); it goes to {module} Santehnika/Photos when there is internet
-      const q=await opqAdd(f,{app:'Plumbing',project:currentProject,module:mod,label:nr?`${nr}. ${def?def.name:''}`:'module',
-        folder:modDir(mod)+'/Photos',jsonDir:modDir(mod),base:safeName(`${mod}_${nr?nr+'_'+(def?def.name:''):'module'}`)});
+      const q=await opqAdd(f,{app:'Plumbing',project:currentProject,module:mod,label:nr>0?`${nr}. ${def?def.name:''}`:what,
+        folder:modDir(mod)+'/Photos',jsonDir:modDir(mod),base:safeName(`${mod}_${nr>0?nr+'_'+(def?def.name:''):what}`)});
       URL.revokeObjectURL(ph.preview);
       ph.id=q.id;ph.name=q.name;ph.webUrl='';ph.taken_at=nowLocal();ph.by=performer();delete ph.preview;
       d.history.push({at:ph.taken_at,by:ph.by,nr,event:'photo',name:ph.name});
@@ -1208,11 +1291,13 @@ window.opqOnResolved=(map,files)=>{
 };
 (async()=>{
   fillProjectSelect();
-  opqStart('hvac');   // photos are sent with the shared HVAC / QC-1 / QC-2 / Plumbing sign-in
+  if(VIEW){document.querySelector('.topbar-sub').insertAdjacentHTML('beforeend',' · <b>👁 VIEW ONLY</b>');document.getElementById('connect-btn').textContent='⬤ Sign in';}
+  else opqStart('hvac');   // photos are sent with the shared HVAC / QC-1 / QC-2 / Plumbing sign-in
   loadCache();renderOverview();
   const url=new URL(location.href),code=url.searchParams.get('code');
   if(code){
     url.searchParams.delete('code');url.searchParams.delete('state');url.searchParams.delete('session_state');
+    if(VIEW)url.searchParams.set('view',VIEW.key);
     history.replaceState({},'',url.toString());
     setStatus('Connecting to OneDrive...');
     try{saveMsTokens(await exchangeMsCode(code));sessionStorage.removeItem('san_pkce_verifier');msConnected=true;updateConnectBtn();await setupAndLoad();}
@@ -1220,7 +1305,7 @@ window.opqOnResolved=(map,files)=>{
     return;
   }
   const err=url.searchParams.get('error');
-  if(err){setStatus('Sign-in error: '+(url.searchParams.get('error_description')||err));history.replaceState({},'',location.pathname);return;}
+  if(err){setStatus('Sign-in error: '+(url.searchParams.get('error_description')||err));history.replaceState({},'',location.pathname+(VIEW?'?view='+VIEW.key:''));return;}
   if(localStorage.getItem(LS_RT)){
     try{setStatus('Restoring session...');saveMsTokens(await refreshMsToken());msConnected=true;updateConnectBtn();await setupAndLoad();return;}
     catch(e){if(/invalid_grant|AADSTS/i.test(e.message))localStorage.removeItem(LS_RT);setStatus('Please connect OneDrive.');}
